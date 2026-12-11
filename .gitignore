@@ -1,0 +1,17 @@
+# Gradle & Android build artifacts
+.gradle/
+build/
+**/build/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+.cxx/
+captures/
+
+# IDE & OS
+.idea/
+*.iml
+.DS_Store
+*.log
