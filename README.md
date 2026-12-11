@@ -5,16 +5,36 @@
 ![Android](https://img.shields.io/badge/Android-10%2B-7CC6F8)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-5CE0A8)
 
-**Kanso** is a distraction-free, text-first Android home launcher built with Kotlin, Jetpack Compose, and hardware-accelerated frosted glassmorphism. Engineered for 120 Hz OLED efficiency with zero background polling, inline math & quick commands, smart launch sorting, and live [AirBridge](https://github.com/algospider/AirBridge) wireless sync awareness.
+**Kanso** is a distraction-free, text-first Android home launcher built with Kotlin, Jetpack Compose, and hardware-accelerated frosted glassmorphism. Designed for 120 Hz OLED smoothness with zero background polling, inline math & `>` commands, persistent search sorting, and live [AirBridge](https://github.com/algospider/AirBridge) wireless sync awareness.
 
 ---
 
-## Highlights
+## Install from Releases
 
-- **Frosted Wallpaper Glass**: Uses Android `Window.setBackgroundBlurRadius` behind the search drawer and modal sheets, paired with 45° specular glass borders (`GlassTheme`) and a toggleable Pure AMOLED Black mode.
-- **Zero-Clutter Home Canvas**: Editorial text favorites (`Move Up` / `Move Down` long-press ordering), tabular clock & battery, and an event-driven AirBridge status pill (`80 ms` local socket probe — zero periodic wakeups).
-- **Persistent Search Sorting**: Switch cleanly between **`Smart`** (relevance + on-device launch frequency & recency), **`A-Z`** (with bounded haptic A–Z scrub rail above IME), and **`Recent`**.
-- **Inline Math & System Commands**: Type `240*1.18` directly, open Mac storage in Android Files via `>files`, jump to sync via `>sync`, or open settings with `>kanso` or a double-tap.
+Download the signed release APK (`KansoLauncher-v*-release.apk`) directly from **[GitHub Releases](https://github.com/algospider/KansoLauncher/releases/latest)** (`Android 10+`, API 29+), install it on your phone, and choose **Kanso** as your default Home app.
+
+---
+
+## Design & Capabilities
+
+- **Frosted Wallpaper Glass**: Uses Android `Window.setBackgroundBlurRadius` behind the search drawer and modal sheets, paired with 45° specular glass borders (`GlassTheme`) and a toggleable **Pure AMOLED Black** mode.
+- **Zero-Clutter Home Canvas**: Editorial text favorites, tabular clock/date & battery telemetry, and an event-driven AirBridge status pill (`80 ms` local socket check on resume/broadcast — zero periodic wakeups).
+- **Persistent Search Sorting**: Switch cleanly between **`Smart`** (relevance + on-device launch frequency & recency), **`A-Z`** (with a bounded haptic A–Z scrub rail above the keyboard), and **`Recent`**.
+- **Built-In Math & Command Palette**: Evaluate arithmetic directly in the search bar (e.g., `240*1.18`, `1920/16`) or type `>` commands for system tools and AirBridge workflows.
+
+---
+
+## Gestures & Commands
+
+| Gesture / Command | Action |
+| --- | --- |
+| **Swipe up** / **Tap search bar** | Open frosted search drawer with keyboard focus |
+| **Swipe down** | Expand Android notification shade |
+| **Double-tap home** or **`>kanso`** | Open Kanso settings (wallpaper blur, AMOLED mode, pinned & hidden apps) |
+| **Long-press favorite** | Reorder (`Move Up on Home` / `Move Down on Home`), unpin, hide, or open App Info |
+| **`>files`** | Open paired Mac drive directly in Android's **Files** app via AirBridge |
+| **`>sync`** | Launch **AirBridge** wireless sync & dual storage dashboard |
+| **`>wifi`**, **`>bt`**, **`>display`**, **`>storage`**, **`>settings`** | Jump directly to Android system settings screens |
 
 ---
 
@@ -48,7 +68,9 @@ KansoLauncher/
 
 ---
 
-## Quick Start
+## Build from Source
+
+Requires **Java 21** and Android SDK (optional `adb` on PATH for device install):
 
 ```bash
 git clone https://github.com/algospider/KansoLauncher.git
@@ -66,7 +88,7 @@ cd KansoLauncher
 Releases follow **Semantic Versioning** driven by [`version.properties`](version.properties):
 
 ```bash
-./scripts/release.sh 2.1.0
+./scripts/release.sh 2.0.1
 ```
 
-Bumping updates `VERSION_CODE`, appends [`CHANGELOG.md`](CHANGELOG.md), tags `v2.1.0`, and triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) to publish a signed APK and `.sha256` checksum on GitHub Releases.
+Bumping updates `VERSION_CODE`, appends [`CHANGELOG.md`](CHANGELOG.md), tags `vX.Y.Z`, and triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) to publish the signed APK and `.sha256` checksum on GitHub Releases.
