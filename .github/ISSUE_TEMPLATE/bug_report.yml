@@ -1,0 +1,15 @@
+name: Bug report
+description: Report a layout, launch, or sorting issue in Kanso Launcher
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android version
+      placeholder: "Galaxy S25 · Android 17"
