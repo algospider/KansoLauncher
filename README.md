@@ -1,94 +1,139 @@
+<div align="center">
+
 # Kanso Launcher
 
+**Minimal macOS-inspired Android home launcher engineered with Jetpack Compose, Liquid Glass transparency, a `-100%..+100%` full-height curved rolling Dock, unified Spotlight search, and floating File Finder.**
+
 [![CI](https://github.com/algospider/KansoLauncher/actions/workflows/ci.yml/badge.svg)](https://github.com/algospider/KansoLauncher/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/algospider/KansoLauncher?display_name=tag)](https://github.com/algospider/KansoLauncher/releases)
-![Android](https://img.shields.io/badge/Android-10%2B-7CC6F8)
-![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-5CE0A8)
+[![Release](https://img.shields.io/github/v/release/algospider/KansoLauncher?display_name=tag&color=7CC6F8)](https://github.com/algospider/KansoLauncher/releases)
+![Android](https://img.shields.io/badge/Android-10%2B%20(API%2029%E2%80%9337)-5CE0A8)
+![Kotlin](https://img.shields.io/badge/Kotlin-Pure%20UDF-7CC6F8)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-120%20Hz%20Material%203-7CC6F8)
 
-**Kanso** is a distraction-free, text-first Android home launcher built with Kotlin, Jetpack Compose, and hardware-accelerated frosted glassmorphism. Designed for 120 Hz OLED smoothness with zero background polling, inline math & `>` commands, persistent search sorting, and live [AirBridge](https://github.com/algospider/AirBridge) wireless sync awareness.
+[**Download Latest Release APK**](https://github.com/algospider/KansoLauncher/releases/latest) · [**Showcase**](#showcase) · [**Grouped Settings**](#grouped-settings-architecture) · [**Gestures & Commands**](#gestures--commands) · [**Platform Engineering**](#android-platform-fixes)
 
----
-
-## Install from Releases
-
-Download the signed release APK (`KansoLauncher-v*-release.apk`) directly from **[GitHub Releases](https://github.com/algospider/KansoLauncher/releases/latest)** (`Android 10+`, API 29+), install it on your phone, and choose **Kanso** as your default Home app.
+</div>
 
 ---
 
-## Design & Capabilities
+## Showcase
 
-- **Frosted Wallpaper Glass**: Uses Android `Window.setBackgroundBlurRadius` behind the search drawer and modal sheets, paired with 45° specular glass borders (`GlassTheme`) and a toggleable **Pure AMOLED Black** mode.
-- **Zero-Clutter Home Canvas**: Editorial text favorites, tabular clock/date & battery telemetry, and an event-driven AirBridge status pill (`80 ms` local socket check on resume/broadcast — zero periodic wakeups).
-- **Persistent Search Sorting**: Switch cleanly between **`Smart`** (relevance + on-device launch frequency & recency), **`A-Z`** (with a bounded haptic A–Z scrub rail above the keyboard), and **`Recent`**.
-- **Built-In Math & Command Palette**: Evaluate arithmetic directly in the search bar (e.g., `240*1.18`, `1920/16`) or type `>` commands for system tools and AirBridge workflows.
+Real on-device captures running Kanso Launcher on Samsung Galaxy S25 (`120 Hz` AMOLED):
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/home_curved_arch.png" width="240" alt="Kanso Home Curved Arch Dock"/><br/>
+      <sub><b>Curved Arch Dock (+70%)</b><br/>Clean wallpaper, icon-only rolling wheel &amp; LRA haptics</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/home_inverted_bowl.png" width="240" alt="Kanso Home Inverted U-Bowl"/><br/>
+      <sub><b>Inverted Bowl (-85%) &amp; Height</b><br/>Custom vertical placement anywhere Bottom to Top</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/setup_welcome.png" width="240" alt="Kanso Initial Setup Screen"/><br/>
+      <sub><b>3-Step Liquid Glass Setup</b><br/>Live finish/transparency preview &amp; system bridges</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/spotlight_search.png" width="240" alt="Kanso Floating Spotlight Grid"/><br/>
+      <sub><b>Floating Grid Spotlight</b><br/>Quick Recents, A–Z rail, inline math/units &amp; <code>&gt;cmd</code></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/finder_files.png" width="240" alt="Kanso Floating File System Finder"/><br/>
+      <sub><b>File System Finder</b><br/>Live storage browsing, List/Grid, CRUD &amp; Share</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/settings_grouped.png" width="240" alt="Kanso Grouped Glass Settings"/><br/>
+      <sub><b>Grouped Glass Settings</b><br/>Transparency, curved Dock, Spotlight/Finder &amp; system</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+---
+
+## Highlights
+
+- **Signed Curved & Full-Height Liquid Glass Dock (`MacCurvedDock`)**:
+  - Bend cleanly from **`-100%` (inverted U-bowl)** through **`0%` (flat bar)** to **`+100%` (deep crescent arch)** via Settings or the subtle Home thumb handle, with crisp mechanical LRA detent ticks.
+  - Slide **Dock Height** anywhere vertically from **`Bottom (0%)`** to **`Top (100%)`**, dial **Center Zoom (`100%–165%`)**, scale **Icon Size (`85%–115%`)**, toggle the floating centered app name pill, and independently enable or hide the **Finder** and **Spotlight** end buttons *(swipe-up always opens Spotlight)*.
+  - Icon-only rolling wheel across all installed apps (pinned favorites first + Smart frequency/recency order), auto-returning smoothly to default apps whenever returning Home.
+- **Customizable Glass & Transparency Engine (`GlassTheme`)**:
+  - Switch live between **`Liquid`**, **`Obsidian`**, and **`AMOLED`**, dial **Glass Transparency (`0%–100%`)**, toggle hardware `Window.setBackgroundBlurRadius` (`64 px` cap), and tune **Wallpaper Scrim (`0%–95%`)** with `WallpaperColors` chromatic rim highlights.
+- **Guided First-Run Setup (`SetupScreen`)**:
+  - Zero-flash 3-step Liquid Glass onboarding gated on async preferences load (`isPrefsLoaded`), letting new users choose glass style & curve live, grant `ROLE_HOME` / `All Files` / Accessibility Shade bridges, and learn core navigation (`Replayable` anytime from Settings).
+- **Distraction-Free Open Home Canvas**:
+  - Zero redundant clock, battery, or signal widgets; zero corner settings icon on Home (optional top-left **Date** chip -> Calendar, conditional **AirBridge** pill only if installed, and conditional **Flashlight · On** / **Set Default Home** chips).
+- **Floating File System Finder (`FinderScreen` + `FileRepository`)**:
+  - On-device file browser for `/storage/emulated/0`, Quick Locations (`Home`, `Downloads`, `Documents`, `DCIM`, `Pictures`, `Music`, `Movies`), conditional **Mac Drive (AirBridge)**, and **Android Files**, with interactive breadcrumbs, **List | Grid** toggle, **Name | Date | Size** sorting, `.*` hidden dotfiles toggle, **New Folder**, Open / Open With… / Share (`FileProvider`) / Rename / Copy Path / Delete, and live `StatFs` capacity status.
+- **Floating Grid Spotlight (`SearchScreen`)**:
+  - Combines **Quick Recents**, multi-column App Grid, `GridAlphabetScrubRail`, persistent **`Smart` | `A-Z` | `Recent`** sorting, recursive-descent math & unit conversion (`SpotlightEvaluator`), **`>` Quick Commands** (`CommandMatcher`), Web Search fallback, hardware keyboard navigation (`Esc`/`↑`/`↓`/`Enter`), and `PredictiveBackHandler`.
+
+---
+
+## Grouped Settings Architecture
+
+Double-tap open Home wallpaper or type **`>kanso`** in Spotlight to access 4 structured customization cards:
+
+| Group | Controls Included |
+| --- | --- |
+| **Glass & Transparency** | `Liquid` / `Obsidian` / `AMOLED` theme, **Glass Transparency (`0%–100%`)**, **Wallpaper blur**, **Wallpaper Scrim (`0%–95%`)** |
+| **Curved Dock** | **Dock Curve (`-100%..+100%`)**, **Dock Height (`Bottom..Top`)**, **Dock Center Zoom (`100%–165%`)**, **Dock Icon Size (`85%–115%`)**, centered label toggle, **Finder** & **Spotlight** Dock button toggles |
+| **Spotlight & Finder** | **Spotlight App Sort (`Smart` / `A-Z` / `Recent`)**, auto-launch single match, auto-open keyboard, **Finder Layout (`List` / `Grid`)**, show hidden dotfiles (`.*`) |
+| **Gestures & System** | Top-left **Date pill** toggle, mechanical **Haptics** toggle, AirBridge pill toggle *(when installed)*, **Default Home (`ROLE_HOME`)**, **Notification Shade Helper**, **Welcome & Setup Guide**, Hidden apps restore |
 
 ---
 
 ## Gestures & Commands
 
-| Gesture / Command | Action |
+| Gesture / Input | Action |
 | --- | --- |
-| **Swipe up** / **Tap search bar** | Open frosted search drawer with keyboard focus |
-| **Swipe down** | Expand Android notification shade |
-| **Double-tap home** or **`>kanso`** | Open Kanso settings (wallpaper blur, AMOLED mode, pinned & hidden apps) |
-| **Long-press favorite** | Reorder (`Move Up on Home` / `Move Down on Home`), unpin, hide, or open App Info |
-| **`>files`** | Open paired Mac drive directly in Android's **Files** app via AirBridge |
-| **`>sync`** | Launch **AirBridge** wireless sync & dual storage dashboard |
-| **`>wifi`**, **`>bt`**, **`>display`**, **`>storage`**, **`>settings`** | Jump directly to Android system settings screens |
+| **Roll Dock horizontally** | Browse installed apps along the curved glass wheel with center magnification and detent haptics; returning Home auto-rolls back to default apps |
+| **Drag tiny glass handle under Dock** | Directly reshape Dock curve from **`-100%` (bowl)** through **`0%` (flat)** to **`+100%` (arch)** |
+| **Tap any visible Dock app** | Launch in **1 tap** |
+| **Swipe up anywhere on Home** / **Tap Dock Spotlight** | Open floating **Spotlight** (swipe-up works even if Dock Spotlight button is disabled) |
+| **Tap Dock Finder** / **`>finder`** | Open floating **Finder** file system browser |
+| **Swipe down on Home** | Expand Android notification shade |
+| **Double-tap Home background** / **`>kanso`** | Open **Kanso Settings** |
+| **Long-press app** *(Dock or Spotlight)* | App Shortcuts *(when `ROLE_HOME`)*, Move Left/Right in Dock, Pin/Unpin (up to 8), App Info, Hide, Uninstall |
+| **Long-press file/folder** *(Finder)* | Open, Open With…, Share, Rename, Copy Path, Delete |
+| **`Esc` / `↑` / `↓` / `Enter`** *(hardware keyboard)* | Dismiss overlay, move Spotlight focus, or activate item |
+| **`24 * 15% + 12`**, **`100 km to mi`**, **`68 F to C`** | Inline math, percentages & unit conversion with copy result |
+| **`>finder`**, **`>torch`**, **`>lock`**, **`>timer`**, **`>volume`** | Open Finder, toggle flashlight, lock screen, start timer, or Volume panel |
+| **`>wifi`**, **`>bt`**, **`>display`**, **`>wallpaper`**, **`>battery`**, **`>storage`**, **`>alarms`**, **`>settings`** | Direct jump to Android system panels, storage (`StatFs`), battery telemetry & settings |
+| **`>sync`** / **`>files`** *(AirBridge installed)* | Open AirBridge wireless sync or browse Mac storage in Android Files |
 
 ---
 
-## Architecture
+## Native Android Feature Bridges
 
-```
-KansoLauncher/
-├── .github/workflows/
-│   ├── ci.yml                 # PR & main build + unit tests
-│   └── release.yml            # SemVer tag release + SHA-256 APK publishing
-├── version.properties         # Single source of truth (VERSION_NAME / VERSION_CODE)
-├── CHANGELOG.md
-├── scripts/
-│   ├── deploy.sh              # Build release APK + install via ADB + assign HOME role
-│   └── release.sh             # SemVer bump, changelog update, annotated tag & push
-└── app/src/
-    ├── main/java/com/algospider/kansolauncher/
-    │   ├── MainActivity.kt              # Thin Activity lifecycle & hardware blur host
-    │   ├── data/
-    │   │   ├── AppModels.kt             # Domain models & sort enums
-    │   │   ├── PrefsStore.kt            # Persistent preferences & launch telemetry
-    │   │   └── PackageCatalog.kt        # App indexing, scoring, sort & MathParser
-    │   ├── system/SystemBridge.kt       # Battery/package receivers & AirBridge probe
-    │   └── ui/
-    │       ├── theme/GlassTheme.kt      # Obsidian glass tokens & specular borders
-    │       ├── components/              # GlassHairline, AlphabetScrubRail, ActionSheets
-    │       ├── home/HomeScreen.kt
-    │       └── search/SearchScreen.kt
-    └── test/java/.../SearchEngineTest.kt
-```
+- **Multi-Profile Catalog & App Shortcuts (`LauncherApps`)**: Discovers apps across Personal, Work, and Android 15+ Private Space profiles (`ACCESS_HIDDEN_PROFILES` + `LauncherApps.getLauncherUserInfo`), reacts to `LauncherApps.Callback` updates, launches with `startMainActivity` bounds, and queries `ShortcutInfo` shortcuts when holding `ROLE_HOME`.
+- **Default Home Role (`RoleManager.ROLE_HOME`)**: In-app role check and direct system chooser integration.
+- **Hardware Flashlight (`CameraManager`)**: Tracks torch availability and state via `TorchCallback` with zero runtime camera permission required.
+- **Session-Scoped System Telemetry**: `ConnectivityManager.NetworkCallback`, `BatteryManager`, and `StatFs` lifecycle-scoped strictly to `onStart()`..`onStop()`.
+- **Optional Notification Shade Helper (`KansoAccessibilityService`)**: Zero-content-reading service (`canRetrieveWindowContent="false"`) calling `GLOBAL_ACTION_NOTIFICATIONS` when `StatusBarManager` reflection is blocked by non-SDK restrictions.
+  > **Android 13–17 Restricted Settings:** For APK/ADB installs, open **App Info → ⋮ (top-right) → Allow restricted settings** before enabling **Kanso** in Accessibility Settings.
+- **AirBridge Local Network Awareness (Android 17 / SDK 37)**: Checks `com.algospider.airbridge`, probes `127.0.0.1:8787` on `Dispatchers.IO`, and guards `ACCESS_LOCAL_NETWORK` cleanly.
 
 ---
 
-## Build from Source
+## Android Platform Fixes
 
-Requires **Java 21** and Android SDK (optional `adb` on PATH for device install):
+1. **`singleTask` + `CATEGORY_HOME` + `onNewIntent` Overlay Desync:** Calls `setIntent(intent)`, preserves active `Setup` until completed, clears overlays via `onHomeIntent()`, and resets focus/IME (`LocalFocusManager` + `LocalSoftwareKeyboardController`).
+2. **Android 14–16+ Receiver Export Flags & Background Wakeups:** Registers receivers via `ContextCompat.registerReceiver` strictly inside `onStart()`/`onStop()` (`RECEIVER_NOT_EXPORTED` for system broadcasts, `RECEIVER_EXPORTED` only for AirBridge).
+3. **Android 15/16 Mandatory Edge-to-Edge & IME Focus Races:** Coordinates `onGloballyPositioned` + `withFrameNanos { }` before requesting focus and explicitly clears IME on close.
+4. **Predictive Back (`OnBackInvokedCallback`) & Modal Dialog Back Handling:** Uses root no-op `BackHandler`, live `PredictiveBackHandler` scale/alpha transitions on Search & Finder, and `Dialog`-scoped `BackHandler` inside `ModalBottomSheet` (`skipPartiallyExpanded = true`).
+5. **`LauncherApps` Multi-Profile & Android 15 Private Space:** Queries `getProfiles()`, `getActivityList()`, and `ShortcutInfo` with `ACCESS_HIDDEN_PROFILES` and `RoleManager.ROLE_HOME`.
+6. **Live Blur & Contrast Fallbacks:** Subscribes to `addCrossWindowBlurEnabledListener` (API 31+) and `WallpaperColors`, capping hardware blur at `64 px` with safe contrast fallbacks.
+7. **Restricted Settings & Hidden-API Notification Shade:** Pairs `KansoAccessibilityService` with guarded `StatusBarManager` reflection fallback and concise Restricted Settings guidance.
+8. **Android 17 (SDK 37) Local Network & Large-Screen Adaptive UI:** Guards `ACCESS_LOCAL_NETWORK` on `SDK_INT >= 37`, uses `BoxWithConstraints` + `widthIn`, and avoids `MessageQueue` reflection.
+9. **Icon Caching, Smooth Scrubbing & Gesture Isolation:** Bounded IO-decoded `AppIconCache` (`onTrimMemory`), density-independent `48.dp` Home swipe threshold, non-conflicting curve drag handle clearance, and asymmetric `LazyRow` padding keeping the centered icon under the arch apex regardless of enabled end buttons.
 
-```bash
-git clone https://github.com/algospider/KansoLauncher.git
-cd KansoLauncher
+---
 
-# Run JVM unit tests & build R8-minified release APK
-./gradlew test assembleRelease
+## Install
 
-# Deploy directly to a USB-connected Android device & set as HOME
-./scripts/deploy.sh
-```
-
-## Versioning & Releases
-
-Releases follow **Semantic Versioning** driven by [`version.properties`](version.properties):
-
-```bash
-./scripts/release.sh 2.0.1
-```
-
-Bumping updates `VERSION_CODE`, appends [`CHANGELOG.md`](CHANGELOG.md), tags `vX.Y.Z`, and triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) to publish the signed APK and `.sha256` checksum on GitHub Releases.
+Download the latest signed APK (`KansoLauncher-v*-release.apk`) from **[GitHub Releases](https://github.com/algospider/KansoLauncher/releases/latest)** (`Android 10+`), install on your device, walk through the 3-step **Welcome Setup**, and set **Kanso** as your default Home app.

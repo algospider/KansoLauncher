@@ -1,1 +1,3 @@
--dontwarn android.app.StatusBarManager
+-keep class com.algospider.kansolauncher.KansoApp { *; }
+-keep public class * extends android.accessibilityservice.AccessibilityService
+-keep class com.algospider.kansolauncher.system.KansoAccessibilityService { *; }
