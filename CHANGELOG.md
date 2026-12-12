@@ -2,6 +2,13 @@
 
 All notable changes to **Kanso Launcher** follow [Semantic Versioning](https://semver.org/).
 
+## [2.4.1] - 2026-12-12
+
+### Google Play Protect Sideload Compatibility Fix & Permission-Free Now Playing
+- **Removed `BIND_NOTIFICATION_LISTENER_SERVICE` (`KansoNotificationService`):** Google Play Protect Enhanced Fraud Protection automatically blocks Chrome/Files sideloaded APKs that declare `BIND_NOTIFICATION_LISTENER_SERVICE`, `BIND_ACCESSIBILITY_SERVICE`, `READ_SMS`, or `RECEIVE_SMS`. Removing the notification-listener service restores clean browser/GitHub sideloading (`AndroidManifest.xml` permissions match verified `v2.3.0` behavior).
+- **Permission-Free `MediaSessionBridge` (`AudioManager`):** Migrated the Home Now Playing pill and Spotlight `>play` / `>next` controls to standard zero-permission `AudioManager.AudioPlaybackCallback` + `dispatchMediaKeyEvent`, keeping media controls active whenever audio plays without triggering Play Protect restrictions.
+- **Settings, Guide & Command Cleanup:** Updated Settings Permissions (`3/3 Ready`), Kanso Guide (`>guide`), and `CommandMatcher` (`>notif` removed) to remove unreachable notification-listener prompts.
+
 ## [2.4.0] - 2026-12-12
 
 ### Categorized Settings Hub & Interactive In-App Kanso Guide

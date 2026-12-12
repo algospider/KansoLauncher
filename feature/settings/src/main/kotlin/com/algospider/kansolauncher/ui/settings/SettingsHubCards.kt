@@ -203,17 +203,16 @@ internal fun SettingsHubOverview(
         val grantedCount = listOf(
             systemSnapshot.isDefaultHome,
             systemSnapshot.hasAllFilesAccess,
-            systemSnapshot.hasUsageAccess,
-            systemSnapshot.notificationAccessGranted
+            systemSnapshot.hasUsageAccess
         ).count { it }
-        val permBadge = if (grantedCount == 4) "4/4 Ready" else "$grantedCount/4 Active"
+        val permBadge = if (grantedCount == 3) "3/3 Ready" else "$grantedCount/3 Active"
         val hiddenTag = if (hiddenApps.isEmpty()) "No hidden apps" else "${hiddenApps.size} hidden"
         SettingsCategoryTile(
             icon = Icons.Rounded.Security,
             title = "Permissions & Hidden Apps",
-            subtitle = "Home, Storage, Usage, Notifications · $hiddenTag",
+            subtitle = "Home, Storage & Usage Access · $hiddenTag",
             badgeText = permBadge,
-            badgePositive = grantedCount == 4,
+            badgePositive = grantedCount == 3,
             testTag = "settings_cat_permissions",
             onClick = {
                 haptics.morphExpand()

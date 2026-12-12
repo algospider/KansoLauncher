@@ -13,7 +13,6 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -46,7 +45,6 @@ internal fun SettingsPermissionsAndHiddenSection(
     onRequestDefaultHome: () -> Unit,
     onRequestAllFilesAccess: () -> Unit,
     onRequestUsageAccess: () -> Unit,
-    onRequestNotificationAccess: () -> Unit,
     onRestoreHiddenApp: (String) -> Unit,
     onOpenSetup: () -> Unit
 ) {
@@ -101,33 +99,6 @@ internal fun SettingsPermissionsAndHiddenSection(
                 onClick = {
                     haptics.tap()
                     onRequestUsageAccess()
-                }
-            )
-            GlassHairline()
-            SystemActionRow(
-                icon = Icons.Rounded.NotificationsActive,
-                title = "Notification Badges Access",
-                subtitle = if (systemSnapshot.notificationAccessGranted) {
-                    "Active — live unread dots, counts, peeks, and Home Now Playing enabled"
-                } else {
-                    "Optional permission to show icon unread badges & media playback controls"
-                },
-                actionLabel = if (systemSnapshot.notificationAccessGranted) "Active" else "Allow",
-                isActive = systemSnapshot.notificationAccessGranted,
-                modifier = Modifier.testTag("settings_notification_access"),
-                onClick = {
-                    haptics.tap()
-                    onRequestNotificationAccess()
-                }
-            )
-            GlassHairline()
-            SettingToggleRow(
-                title = "Live icon notification badges",
-                subtitle = "Show unread counts on Dock/Spotlight icons & previews on long-press",
-                checked = prefs.showNotificationBadges,
-                modifier = Modifier.testTag("settings_notification_badges"),
-                onCheckedChange = { enabled ->
-                    onUpdatePrefs { it.copy(showNotificationBadges = enabled) }
                 }
             )
             if (systemSnapshot.airBridgeInstalled) {

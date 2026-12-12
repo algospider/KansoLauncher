@@ -72,7 +72,6 @@ class SystemBridge(
 
     private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var activeProbeJob: Job? = null
-    private var notificationCollectJob: Job? = null
     private var mediaCollectJob: Job? = null
 
     private var tickReceiverRegistered = false
@@ -222,13 +221,6 @@ class SystemBridge(
         profileStateReceiverRegistered = registerReceiverSafely(profileStateReceiver, profileFilter, ContextCompat.RECEIVER_EXPORTED)
         activeProbeJob?.cancel()
         activeProbeJob = sessionScope.launch { probeAirBridge() }
-        if (notificationCollectJob?.isActive != true) {
-            notificationCollectJob = sessionScope.launch {
-                NotificationBadgeStore.summaries.collect { map ->
-                    _snapshot.update { it.copy(activeNotifications = map) }
-                }
-            }
-        }
         MediaSessionBridge.attach(appContext)
         if (mediaCollectJob?.isActive != true) {
             mediaCollectJob = sessionScope.launch {
@@ -252,8 +244,6 @@ class SystemBridge(
     private fun stopActiveSessionInternal(activity: Activity) {
         activeProbeJob?.cancel()
         activeProbeJob = null
-        notificationCollectJob?.cancel()
-        notificationCollectJob = null
         mediaCollectJob?.cancel()
         mediaCollectJob = null
         MediaSessionBridge.detach()
@@ -330,9 +320,7 @@ class SystemBridge(
             extractWallpaperColorInfo(wallpaperManager?.getWallpaperColors(WallpaperManager.FLAG_SYSTEM))
         }.getOrDefault(Triple(false, null, null))
         val (hasPrivateSpace, privateSpaceLocked) = PrivateProfileHelper.readState(launcherApps, userManager)
-        NotificationBadgeStore.ensureReboundIfGranted(appContext)
         MediaSessionBridge.ensureSynced(appContext)
-        val notifGranted = NotificationBadgeStore.isAccessGranted(appContext)
 
         _snapshot.update { prev ->
             val airBridgeStatus = when {
@@ -361,8 +349,8 @@ class SystemBridge(
                 wallpaperSecondaryArgb = wallpaperSecondaryArgb,
                 hasAllFilesAccess = checkAllFilesAccess(context),
                 hasUsageAccess = usageStatsBridge.hasUsageAccess(),
-                notificationAccessGranted = notifGranted,
-                activeNotifications = NotificationBadgeStore.summaries.value,
+                notificationAccessGranted = false,
+                activeNotifications = emptyMap(),
                 activeMedia = MediaSessionBridge.activeMedia.value
             )
         }
@@ -404,12 +392,6 @@ class SystemBridge(
         }
         return ok
     }
-
-    override fun clearPackageNotifications(packageName: String, profileId: Int): Boolean =
-        NotificationBadgeStore.clearPackage(packageName, profileId)
-
-    override fun requestNotificationAccess(): Boolean =
-        hardwareActions.openNotificationAccessSettings()
 
     override fun toggleMediaPlayPause(): Boolean = MediaSessionBridge.togglePlayPause()
     override fun skipMediaNext(): Boolean = MediaSessionBridge.skipToNext()

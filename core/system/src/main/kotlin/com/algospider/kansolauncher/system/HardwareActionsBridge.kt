@@ -62,12 +62,6 @@ internal class HardwareActionsBridge(
         }
     }
 
-    fun openNotificationAccessSettings(): Boolean = startFirstResolvableActivity(
-        appContext,
-        NotificationBadgeStore.createSettingsIntent(appContext),
-        Intent(Settings.ACTION_SETTINGS)
-    )
-
     fun openWebSearch(query: String): Boolean {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return false
@@ -129,13 +123,6 @@ internal class HardwareActionsBridge(
                     CommandExecResult.ToggledPrivateSpace(!currentPrivateLocked)
                 } else {
                     CommandExecResult.Failed("Private Space requires Kanso as default Home on Android 15+")
-                }
-            }
-            QuickCommandId.NOTIFICATION_ACCESS -> {
-                if (openNotificationAccessSettings()) {
-                    CommandExecResult.OpenedNotificationAccess
-                } else {
-                    CommandExecResult.Failed("Unable to open Notification Access settings")
                 }
             }
             QuickCommandId.MEDIA_PLAY_PAUSE -> {

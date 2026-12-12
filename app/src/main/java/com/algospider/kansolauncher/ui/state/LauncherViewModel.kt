@@ -79,7 +79,6 @@ class LauncherViewModel(app: KansoApp) : ViewModel() {
     fun onToggleAppInFolder(folderId: String, appKey: String) = store.onToggleAppInFolder(folderId, appKey)
     fun refreshSystemUsage() = store.refreshSystemUsage()
     fun onRequestUsageAccess() = store.onRequestUsageAccess()
-    fun onRequestNotificationAccess() = store.onRequestNotificationAccess()
     fun onClearAppNotifications(packageName: String, profileId: Int = 0) = store.onClearAppNotifications(packageName, profileId)
     fun onMediaPlayPause() = store.onMediaPlayPause()
     fun onMediaNext() = store.onMediaNext()

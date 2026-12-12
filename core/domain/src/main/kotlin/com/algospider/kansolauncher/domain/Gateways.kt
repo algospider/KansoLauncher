@@ -62,7 +62,6 @@ interface SystemGateway {
     fun toggleTorch(): Boolean
     fun togglePrivateSpace(): Boolean = false
     fun clearPackageNotifications(packageName: String, profileId: Int = 0): Boolean = false
-    fun requestNotificationAccess(): Boolean = false
     fun toggleMediaPlayPause(): Boolean = false
     fun skipMediaNext(): Boolean = false
     fun openActiveMediaApp(): Boolean = false

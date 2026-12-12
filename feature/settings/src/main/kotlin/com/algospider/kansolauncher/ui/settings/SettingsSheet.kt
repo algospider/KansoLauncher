@@ -55,7 +55,6 @@ fun SettingsSheet(
     onRequestDefaultHome: () -> Unit,
     onRequestAllFilesAccess: () -> Unit = {},
     onRequestUsageAccess: () -> Unit,
-    onRequestNotificationAccess: () -> Unit,
     onCheckForUpdates: () -> Unit,
     onDownloadAndInstallUpdate: () -> Unit,
     onInstallReadyUpdate: () -> Unit,
@@ -160,7 +159,6 @@ fun SettingsSheet(
                             onRequestDefaultHome = onRequestDefaultHome,
                             onRequestAllFilesAccess = onRequestAllFilesAccess,
                             onRequestUsageAccess = onRequestUsageAccess,
-                            onRequestNotificationAccess = onRequestNotificationAccess,
                             onRestoreHiddenApp = onRestoreHiddenApp,
                             onOpenSetup = onOpenSetup
                         )
@@ -170,7 +168,6 @@ fun SettingsSheet(
                             onRequestDefaultHome = onRequestDefaultHome,
                             onRequestAllFilesAccess = onRequestAllFilesAccess,
                             onRequestUsageAccess = onRequestUsageAccess,
-                            onRequestNotificationAccess = onRequestNotificationAccess,
                             onOpenSetup = onOpenSetup
                         )
 

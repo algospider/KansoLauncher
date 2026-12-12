@@ -407,7 +407,6 @@ private fun commandIcon(id: QuickCommandId): ImageVector = when (id) {
     QuickCommandId.DEFAULT_HOME -> Icons.Rounded.Home
     QuickCommandId.TORCH_TOGGLE -> Icons.Rounded.FlashlightOn
     QuickCommandId.PRIVATE_SPACE_TOGGLE -> Icons.Rounded.Lock
-    QuickCommandId.NOTIFICATION_ACCESS -> Icons.Rounded.NotificationsActive
     QuickCommandId.MEDIA_PLAY_PAUSE -> Icons.Rounded.MusicNote
     QuickCommandId.MEDIA_NEXT -> Icons.Rounded.SkipNext
     QuickCommandId.TIMER -> Icons.Rounded.Timer

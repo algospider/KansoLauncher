@@ -184,7 +184,7 @@ internal fun SettingsGesturesAndSystemSection(
         )
         SettingToggleRow(
             title = "Now Playing pill on Home",
-            subtitle = "Show compact media controls when music or podcasts play (uses Notification Access)",
+            subtitle = "Show compact media controls when music or audio plays",
             checked = prefs.showHomeMediaPill,
             modifier = Modifier.testTag("settings_home_media_pill"),
             onCheckedChange = { enabled ->

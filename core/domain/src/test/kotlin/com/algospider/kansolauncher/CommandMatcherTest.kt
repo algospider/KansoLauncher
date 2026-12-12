@@ -176,27 +176,10 @@ class CommandMatcherTest {
     }
 
     @Test
-    fun notification_badges_command_tracks_access_and_active_counts() {
-        val disabled = CommandMatcher.buildAvailableCommands(SystemSnapshot(notificationAccessGranted = false))
-            .first { it.id == QuickCommandId.NOTIFICATION_ACCESS }
-        assertTrue(disabled.subtitle.contains("Enable Notification Access"))
-
-        val withAlerts = CommandMatcher.buildAvailableCommands(
-            SystemSnapshot(
-                notificationAccessGranted = true,
-                activeNotifications = mapOf(
-                    "com.msg" to com.algospider.kansolauncher.domain.NotificationSummary(
-                        packageName = "com.msg",
-                        count = 3,
-                        latestTitle = "Alex",
-                        latestText = "Hey",
-                        postTimeMs = 1L
-                    )
-                )
-            )
-        ).first { it.id == QuickCommandId.NOTIFICATION_ACCESS }
-        assertTrue(withAlerts.subtitle.contains("3 active across 1 apps"))
-        assertTrue(CommandMatcher.matchCommands(">notif", SystemSnapshot()).any { it.id == QuickCommandId.NOTIFICATION_ACCESS })
+    fun notification_listener_command_is_omitted_for_play_protect_safety() {
+        val all = CommandMatcher.buildAvailableCommands(SystemSnapshot())
+        assertFalse(all.any { it.id.name == "NOTIFICATION_ACCESS" })
+        assertTrue(CommandMatcher.matchCommands(">notif", SystemSnapshot()).isEmpty())
     }
 
     @Test

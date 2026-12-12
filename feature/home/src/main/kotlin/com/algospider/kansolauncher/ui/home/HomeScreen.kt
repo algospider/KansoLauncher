@@ -124,7 +124,7 @@ fun HomeScreen(
     }
 
     val showAirBridge = snapshot.airBridgeInstalled && prefs.showAirBridgePill
-    val showMediaPill = prefs.showHomeMediaPill && snapshot.notificationAccessGranted && snapshot.activeMedia != null
+    val showMediaPill = prefs.showHomeMediaPill && snapshot.activeMedia != null
     val showTorchPill = snapshot.torchAvailable && snapshot.isTorchOn
     val showDefaultHomePill = !snapshot.isDefaultHome && !prefs.dismissedDefaultHomeHint
 

@@ -32,7 +32,7 @@
 - **Unified Liquid Glass** — Adaptive glass surfaces (`Liquid`, `Obsidian`, pure `AMOLED`), adjustable transparency, Android icon packs, and `Original`, `Clear`, `Mono`, or `Tinted` icon finishes.
 - **Spotlight Search & Power Bar** — Rank apps by 14-day Android usage (`Smart`, `A-Z`, `Recent`), run `>` quick toggles, compute math/units, preview `#hex`/`rgb` colors, and convert unix `epoch` timestamps or date offsets (`now + 5d`).
 - **Finder + Quick Look** — Browse internal storage roots (`Storage`, `Downloads`, `Documents`, `Pictures`, `Recent`) and preview APKs, images, JSON, and source files right inside the sheet.
-- **Live Notification Badges & Now Playing** — Optional unread dots/counts, long-press notification peeks, and a Home media controller pill.
+- **Now Playing Media Pill** — Home audio playback pill (`>play` / `>next`) using permission-free Android audio controls so sideloaded APKs clear Google Play Protect cleanly.
 - **Categorized Settings & Kanso Guide** — Clean Settings Hub with dedicated sub-pages plus a searchable **Kanso Guide & Help** page (`>guide`) with one-tap permission diagnostics so you never get stuck.
 - **In-App Updates** — Check GitHub Releases and launch APK downloads directly from **Settings → Updates & About**.
 
@@ -43,11 +43,11 @@
 | Input | Action |
 | :--- | :--- |
 | **Swipe Up** anywhere | Open Spotlight search & instant commands |
-| **Swipe Down** on Home | Pull down Notification Shade (customizable) |
+| **Swipe Down** on Home | Open Spotlight search (customizable: Search, Finder, Torch, or Off) |
 | **Double-Tap** open wallpaper | Open Settings Hub (customizable in **Gestures & Motion**) |
 | **Pinch In** on wallpaper | Trigger customizable shortcut (default: Off / Spotlight / Finder / Torch) |
 | **Drag Curved Dock** | Roll through apps & folders with center magnification |
-| **Long-Press** any app icon | Open app shortcuts, notification peek, Pin to Dock, or Hide |
+| **Long-Press** any app icon | Open app shortcuts, Pin to Dock, add to Folder, or Hide |
 | `>guide` / `>kanso` / `>wifi` | Jump straight to Kanso Guide, Settings, or system toggles |
 | `1280 * 1.18`, `#1E88E5`, `now + 5d` | Live calculator, unit converter, color swatch, and date/epoch helper |
 
@@ -60,7 +60,6 @@
 | **Default Home Launcher** | Keeps the system Home button inside Kanso and enables Android app shortcuts |
 | **App Usage Access** | Ranks apps in Spotlight and the Curved Dock using real 14-day screen time |
 | **All Files Access** | Enables folder browsing and Quick Look previews inside Finder |
-| **Notification Access** | Powers live icon unread counts, long-press peeks, and the Now Playing pill |
 
 ---
 

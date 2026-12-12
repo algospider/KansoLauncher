@@ -204,20 +204,6 @@ object CommandMatcher {
                 )
             )
         }
-        val totalNotifications = snapshot.activeNotifications.values.sumOf { it.count }
-        val notifSubtitle = when {
-            !snapshot.notificationAccessGranted -> "Enable Notification Access for live icon badges & previews"
-            totalNotifications > 0 -> "$totalNotifications active across ${snapshot.activeNotifications.size} apps · Manage access"
-            else -> "Live badges enabled · Manage Notification Access"
-        }
-        list.add(
-            CommandSpec(
-                id = QuickCommandId.NOTIFICATION_ACCESS,
-                title = "> Notification Badges",
-                subtitle = notifSubtitle,
-                keywords = listOf("notification", "notifications", "badges", "unread", "alerts")
-            )
-        )
         list.add(
             CommandSpec(
                 id = QuickCommandId.SYSTEM_SETTINGS,

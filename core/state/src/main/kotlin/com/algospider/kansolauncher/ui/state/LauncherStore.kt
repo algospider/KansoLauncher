@@ -385,7 +385,6 @@ class LauncherStore(
         _effects.tryEmit(UiEffect.RequestUsageAccess)
     }
 
-    fun onRequestNotificationAccess() = actions.requestNotificationAccess()
     fun onClearAppNotifications(packageName: String, profileId: Int = 0) = actions.clearAppNotifications(packageName, profileId)
     fun onMediaPlayPause() = actions.toggleMediaPlayPause()
     fun onMediaNext() = actions.skipMediaNext()

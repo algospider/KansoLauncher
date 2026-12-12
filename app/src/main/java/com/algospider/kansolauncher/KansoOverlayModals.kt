@@ -95,7 +95,6 @@ internal fun KansoOverlayModals(
                 onRequestDefaultHome = onLaunchHomeRole,
                 onRequestAllFilesAccess = onRequestAllFilesAccess,
                 onRequestUsageAccess = onRequestUsageAccess,
-                onRequestNotificationAccess = viewModel::onRequestNotificationAccess,
                 onCheckForUpdates = viewModel::onCheckForUpdates,
                 onDownloadAndInstallUpdate = viewModel::onDownloadAndInstallUpdate,
                 onInstallReadyUpdate = viewModel::onInstallReadyUpdate,

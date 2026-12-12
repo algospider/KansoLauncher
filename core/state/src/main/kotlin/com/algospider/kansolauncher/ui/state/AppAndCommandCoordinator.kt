@@ -146,7 +146,6 @@ internal class AppAndCommandCoordinator(
                 onCloseSearch()
                 emitEffect(UiEffect.RequestDefaultHomeRole)
             }
-            is CommandExecResult.OpenedNotificationAccess -> onCloseSearch()
             is CommandExecResult.ToggledTorch -> {
                 onCloseSearch()
                 emitEffect(UiEffect.Toast(if (result.isOn) "Flashlight on" else "Flashlight off"))
@@ -252,13 +251,6 @@ internal class AppAndCommandCoordinator(
     fun requestDefaultHome() {
         emitEffect(UiEffect.Haptic(HapticType.TAP))
         emitEffect(UiEffect.RequestDefaultHomeRole)
-    }
-
-    fun requestNotificationAccess() {
-        emitEffect(UiEffect.Haptic(HapticType.TAP))
-        if (!systemGateway.requestNotificationAccess()) {
-            emitEffect(UiEffect.Toast("Unable to open Notification Access"))
-        }
     }
 
     fun clearAppNotifications(packageName: String, profileId: Int = 0) {

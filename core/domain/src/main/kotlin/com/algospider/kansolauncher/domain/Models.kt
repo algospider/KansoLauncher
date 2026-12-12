@@ -29,7 +29,6 @@ sealed interface CommandExecResult {
     data object CheckForUpdates : CommandExecResult
     data object OpenFinder : CommandExecResult
     data object RequestDefaultHomeRole : CommandExecResult
-    data object OpenedNotificationAccess : CommandExecResult
     data class ToggledTorch(val isOn: Boolean) : CommandExecResult
     data class ToggledPrivateSpace(val isLocked: Boolean) : CommandExecResult
     data class Failed(val message: String) : CommandExecResult
@@ -346,7 +345,6 @@ enum class QuickCommandId {
     DEFAULT_HOME,
     TORCH_TOGGLE,
     PRIVATE_SPACE_TOGGLE,
-    NOTIFICATION_ACCESS,
     MEDIA_PLAY_PAUSE,
     MEDIA_NEXT,
     TIMER,

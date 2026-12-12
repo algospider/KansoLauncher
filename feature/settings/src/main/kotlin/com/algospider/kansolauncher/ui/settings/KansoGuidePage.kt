@@ -17,7 +17,6 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,7 +58,6 @@ internal fun KansoGuidePage(
     onRequestDefaultHome: () -> Unit,
     onRequestAllFilesAccess: () -> Unit,
     onRequestUsageAccess: () -> Unit,
-    onRequestNotificationAccess: () -> Unit,
     onOpenSetup: () -> Unit
 ) {
     val haptics = LocalKansoHaptics.current
@@ -91,8 +89,7 @@ internal fun KansoGuidePage(
                 systemSnapshot = systemSnapshot,
                 onRequestDefaultHome = onRequestDefaultHome,
                 onRequestAllFilesAccess = onRequestAllFilesAccess,
-                onRequestUsageAccess = onRequestUsageAccess,
-                onRequestNotificationAccess = onRequestNotificationAccess
+                onRequestUsageAccess = onRequestUsageAccess
             )
         }
 
@@ -113,9 +110,9 @@ internal fun KansoGuidePage(
                 title = "Home Gestures & Quick Controls",
                 tips = listOf(
                     "Swipe Up Anywhere" to "Opens Spotlight app search, smart launcher actions, and calculators.",
-                    "Swipe Down on Home" to "Pulls down the Android Notification Shade cleanly.",
+                    "Swipe Down on Home" to "Triggers your chosen Swipe Down action (Search, Finder, or Flashlight in Gestures).",
                     "Double-Tap / Pinch" to "Double-tap opens Settings by default — customize both triggers in Gestures & Motion.",
-                    "Long-Press Any Icon" to "Reveals Android app shortcuts, unread notification peek, and Pin or Hide actions."
+                    "Long-Press Any Icon" to "Reveals Android app shortcuts, Pin to Dock, Folder & Hide actions."
                 )
             )
         }
@@ -124,7 +121,7 @@ internal fun KansoGuidePage(
             GuideTipGroupCard(
                 title = "Spotlight Power Tricks",
                 tips = listOf(
-                    "> Quick Commands" to "Type >wifi, >bt, >torch, >dnd, >kanso, >guide, >battery, >media, or >lock.",
+                    "> Quick Commands" to "Type >wifi, >bt, >torch, >volume, >kanso, >guide, >battery, >media, or >wallpaper.",
                     "Math & Unit Converter" to "Try 1280 * 1.18, (45 + 15) / 2, 12 km to mi, or 5 kg to lb.",
                     "Instant Color Picker" to "Type #1E88E5 or rgb(30, 136, 229) for a live swatch plus HEX, RGB, and HSL values.",
                     "Epoch & Date Math" to "Type now + 5d, epoch, or any unix timestamp such as 1735689600."
@@ -176,8 +173,7 @@ private fun GuideDiagnosticsAndFixesCard(
     systemSnapshot: SystemSnapshot,
     onRequestDefaultHome: () -> Unit,
     onRequestAllFilesAccess: () -> Unit,
-    onRequestUsageAccess: () -> Unit,
-    onRequestNotificationAccess: () -> Unit
+    onRequestUsageAccess: () -> Unit
 ) {
     val haptics = LocalKansoHaptics.current
     SettingsGroupCard(title = "Stuck? Permissions & Quick Fixes") {
@@ -223,18 +219,16 @@ private fun GuideDiagnosticsAndFixesCard(
             }
         )
         GlassHairline()
-        DiagnosticActionItem(
-            icon = Icons.Rounded.NotificationsActive,
-            title = "Notifications & Now Playing",
-            ok = systemSnapshot.notificationAccessGranted,
-            okSub = "Active — Unread icon badges & Home media playback pill enabled",
-            missingSub = "No badges or Now Playing pill? Allow Notification Access",
-            fixLabel = "Allow",
-            tag = "guide_fix_notifications",
-            onClick = {
-                haptics.tap()
-                onRequestNotificationAccess()
-            }
+        GuideTipRow(
+            badge = "Tip",
+            title = "Switch greyed out ('Restricted setting')?",
+            detail = "On Android 13+, open System Settings -> Apps -> Kanso -> top-right menu -> Allow restricted settings."
+        )
+        GlassHairline()
+        GuideTipRow(
+            badge = "Tip",
+            title = "Now Playing pill missing?",
+            detail = "Play music or audio in any app; make sure \"Now Playing pill on Home\" is on in Gestures & Motion."
         )
         GlassHairline()
         GuideTipRow(
