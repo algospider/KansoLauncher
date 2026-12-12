@@ -44,10 +44,11 @@ import androidx.compose.ui.unit.sp
 import com.algospider.kansolauncher.domain.GlassThemeMode
 import com.algospider.kansolauncher.domain.LauncherPrefs
 import com.algospider.kansolauncher.domain.SystemSnapshot
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
-import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.KansoRadii
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 import kotlin.math.roundToInt
 
 @Composable
@@ -57,7 +58,6 @@ internal fun SetupAppearanceStep(
     rimGlow: Color,
     onUpdatePrefs: ((LauncherPrefs) -> LauncherPrefs) -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
     var lastBucket by remember { mutableIntStateOf(-1) }
 
@@ -89,13 +89,9 @@ internal fun SetupAppearanceStep(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .liquidGlass(
-                        cornerRadius = 14.dp,
-                        fill = palette.panelFill,
-                        rimGlow = rimGlow.copy(alpha = 0.45f),
-                        borderWidth = 0.8.dp,
-                        highlightStrength = palette.borderHighlightStrength * 0.8f,
-                        innerHighlightAlpha = palette.innerHighlightAlpha * 0.6f
+                    .kansoGlass(
+                        role = GlassSurfaceRole.Control,
+                        cornerRadius = KansoRadii.Input
                     )
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -185,13 +181,10 @@ internal fun SetupAppearanceStep(
                         modifier = Modifier
                             .weight(1f)
                             .testTag(tag)
-                            .liquidGlass(
-                                cornerRadius = 14.dp,
-                                fill = if (isSelected) GlassTokens.AccentSubtle else palette.panelFill,
-                                rimGlow = if (isSelected) GlassTokens.Accent else rimGlow.copy(alpha = 0.5f),
-                                borderWidth = if (isSelected) 1.dp else 0.75.dp,
-                                highlightStrength = if (isSelected) 1.15f else 0.7f,
-                                innerHighlightAlpha = 0.14f
+                            .kansoGlass(
+                                role = GlassSurfaceRole.Control,
+                                cornerRadius = KansoRadii.Input,
+                                active = isSelected
                             )
                             .clickable(role = Role.Button) {
                                 haptics.threshold()
@@ -347,8 +340,8 @@ internal fun SetupGesturesStep(rimGlow: Color) {
         SetupGestureRow(
             icon = Icons.Rounded.Tune,
             rimGlow = rimGlow,
-            title = "Double-Tap Wallpaper → Settings",
-            detail = "Double-tap any open wallpaper area (or type >kanso) for grouped Glass, Dock Height (Bottom–Top), and Finder controls."
+            title = "Settings Pages & Kanso Guide",
+            detail = "Double-tap open wallpaper (or type >kanso) for categorized Settings pages, and open Kanso Guide (>guide) anytime for tips or permission fixes."
         )
     }
 }

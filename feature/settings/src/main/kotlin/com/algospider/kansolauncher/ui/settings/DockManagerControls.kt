@@ -37,11 +37,13 @@ import androidx.compose.ui.unit.sp
 import com.algospider.kansolauncher.domain.DockSortMode
 import com.algospider.kansolauncher.ui.components.QuickPresetChip
 import com.algospider.kansolauncher.ui.theme.AdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
+import com.algospider.kansolauncher.ui.theme.KansoRadii
 import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.MotionTokens
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 
 @Composable
 internal fun DockManagerTabStrip(
@@ -58,13 +60,9 @@ internal fun DockManagerTabStrip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .liquidGlass(
-                cornerRadius = 14.dp,
-                fill = palette.panelFill,
-                rimGlow = palette.rimGlow.copy(alpha = 0.45f),
-                borderWidth = 0.8.dp,
-                highlightStrength = palette.borderHighlightStrength * 0.8f,
-                innerHighlightAlpha = palette.innerHighlightAlpha * 0.6f
+            .kansoGlass(
+                role = GlassSurfaceRole.Control,
+                cornerRadius = KansoRadii.Input
             )
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)

@@ -12,7 +12,10 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import android.provider.Settings
+import android.view.WindowManager
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.algospider.kansolauncher.domain.NetworkKind
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -152,5 +155,43 @@ internal fun checkIsDefaultHome(context: Context): Boolean {
         resolved?.activityInfo?.packageName == context.packageName
     } catch (_: Throwable) {
         false
+    }
+}
+
+internal fun buildDefaultHomeIntent(context: Context): Intent? {
+    runCatching {
+        val rm = context.getSystemService(RoleManager::class.java)
+        if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
+            return rm.createRequestRoleIntent(RoleManager.ROLE_HOME)
+        }
+    }
+    val settingsIntent = Intent(Settings.ACTION_HOME_SETTINGS)
+    return if (settingsIntent.resolveActivity(context.packageManager) != null) settingsIntent else null
+}
+
+internal fun buildAllFilesAccessIntent(context: Context): Intent {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val pkgIntent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
+            .setData("package:${context.packageName}".toUri())
+        if (pkgIntent.resolveActivity(context.packageManager) != null) return pkgIntent
+        val generalIntent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+        if (generalIntent.resolveActivity(context.packageManager) != null) return generalIntent
+    }
+    return Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        .setData("package:${context.packageName}".toUri())
+}
+
+internal fun applyActivityWallpaperBlur(activity: android.app.Activity, blurPx: Int, maxBlurPx: Int = 64) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    runCatching {
+        val wm = activity.getSystemService(WindowManager::class.java)
+        val supported = wm?.isCrossWindowBlurEnabled == true
+        val density = activity.resources.displayMetrics.density
+        val scaledRadius = if (supported && blurPx > 0) {
+            (blurPx * density).roundToInt().coerceIn(0, maxBlurPx)
+        } else {
+            0
+        }
+        activity.window.setBackgroundBlurRadius(scaledRadius)
     }
 }

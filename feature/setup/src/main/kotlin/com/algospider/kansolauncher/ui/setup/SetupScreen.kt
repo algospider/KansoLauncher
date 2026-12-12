@@ -50,6 +50,7 @@ import com.algospider.kansolauncher.domain.LauncherPrefs
 import com.algospider.kansolauncher.domain.SystemSnapshot
 import com.algospider.kansolauncher.ui.components.GlassHairline
 import com.algospider.kansolauncher.ui.theme.BindScrollStateBoundaryHaptics
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
@@ -57,7 +58,7 @@ import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.MotionTokens
 import com.algospider.kansolauncher.ui.theme.formationDirectionalMorph
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -92,14 +93,7 @@ fun SetupScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 520.dp)
-                .liquidGlass(
-                    cornerRadius = 26.dp,
-                    fill = palette.sheetFill,
-                    rimGlow = palette.rimGlow,
-                    borderWidth = 1.dp,
-                    highlightStrength = palette.borderHighlightStrength,
-                    innerHighlightAlpha = palette.innerHighlightAlpha
-                )
+                .kansoGlass(role = GlassSurfaceRole.Window)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {

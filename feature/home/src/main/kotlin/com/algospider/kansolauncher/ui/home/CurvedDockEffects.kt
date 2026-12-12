@@ -5,16 +5,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import com.algospider.kansolauncher.domain.DockItem
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlin.math.abs
 
 @Composable
 internal fun BindCurvedDockEffects(
@@ -25,7 +23,8 @@ internal fun BindCurvedDockEffects(
     homeDefaultIndex: Int,
     homeResetToken: Long,
     centeredAppIndex: Int,
-    centeredItemState: State<Pair<Int, String>?>,
+    centeredOffsetPx: Float,
+    centeredItemState: State<Triple<Int, String, Float>?>,
     dockUsageWeights: Map<String, Float>,
     dockSmartFriction: Boolean,
     reducedMotion: Boolean,
@@ -78,8 +77,12 @@ internal fun BindCurvedDockEffects(
             }
     }
 
+    val latestCenteredOffsetPx by rememberUpdatedState(centeredOffsetPx)
+
     LaunchedEffect(homeResetToken, displayedItems.size, homeDefaultIndex, activeFolderId) {
-        if (homeResetToken > 0L && activeFolderId == null && displayedItems.isNotEmpty() && centeredAppIndex != homeDefaultIndex) {
+        if (homeResetToken > 0L && activeFolderId == null && displayedItems.isNotEmpty() &&
+            (centeredAppIndex != homeDefaultIndex || latestCenteredOffsetPx > 6f)
+        ) {
             onHasUserScrolledChange(false)
             onAutoResettingChange(true)
             try {
@@ -139,4 +142,39 @@ internal fun BindCurvedDockEffects(
             onShowScrollLabelChange(false)
         }
     }
+}
+
+internal fun resolveCenteredDockItem(
+    rollerState: LazyListState,
+    displayedItems: List<DockItem>,
+    targetCenterInViewport: Float
+): Triple<Int, String, Float>? {
+    val layoutInfo = rollerState.layoutInfo
+    val visible = layoutInfo.visibleItemsInfo
+    if (visible.isEmpty() || displayedItems.isEmpty()) return null
+    val targetCenter = if (targetCenterInViewport > 0f) {
+        targetCenterInViewport
+    } else {
+        (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2f
+    }
+    var closestOffsetPx = Float.MAX_VALUE
+    var closestItem = visible.first()
+    for (item in visible) {
+        val itemCenter = if (targetCenterInViewport > 0f) {
+            (item.offset - layoutInfo.viewportStartOffset) + (item.size / 2f)
+        } else {
+            item.offset + (item.size / 2f)
+        }
+        val dist = abs(itemCenter - targetCenter)
+        if (dist < closestOffsetPx) {
+            closestOffsetPx = dist
+            closestItem = item
+        }
+    }
+    val dockItem = displayedItems.getOrNull(closestItem.index) ?: return null
+    val displayLabel = when (dockItem) {
+        is DockItem.App -> dockItem.app.label
+        is DockItem.Folder -> "${dockItem.folder.name} · ${dockItem.apps.size}"
+    }
+    return Triple(closestItem.index, displayLabel, closestOffsetPx)
 }

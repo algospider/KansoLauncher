@@ -41,12 +41,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.algospider.kansolauncher.domain.AppUsage
 import com.algospider.kansolauncher.domain.ProfileType
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
+import com.algospider.kansolauncher.ui.theme.KansoRadii
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.MotionTokens
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 import kotlin.math.roundToInt
 
 @Composable
@@ -54,7 +56,6 @@ fun SettingsGroupCard(
     title: String,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = title,
@@ -67,13 +68,9 @@ fun SettingsGroupCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .liquidGlass(
-                    cornerRadius = 18.dp,
-                    fill = palette.subtlePillFill,
-                    rimGlow = palette.rimGlow.copy(alpha = 0.7f),
-                    borderWidth = 0.75.dp,
-                    highlightStrength = palette.borderHighlightStrength * 0.75f,
-                    innerHighlightAlpha = palette.innerHighlightAlpha * 0.75f
+                .kansoGlass(
+                    role = GlassSurfaceRole.Panel,
+                    cornerRadius = KansoRadii.SheetCard
                 )
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -222,7 +219,14 @@ fun SettingToggleRow(
 ) {
     val haptics = LocalKansoHaptics.current
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Switch) {
+                haptics.mechanicalDetent()
+                onCheckedChange(!checked)
+            }
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -325,7 +329,7 @@ fun QuickPresetChip(
     val scale = rememberPressScale(interactionSource)
     val chipMs = MotionTokens.scaledMs(150, animSpeed)
     val bgColor by animateColorAsState(
-        targetValue = if (selected) GlassTokens.AccentSubtle else palette.panelFill,
+        targetValue = if (selected) GlassTokens.AccentSubtle else palette.controlFill,
         animationSpec = tween(chipMs),
         label = "chipBg"
     )

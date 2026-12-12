@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -40,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -58,17 +56,19 @@ import com.algospider.kansolauncher.domain.LauncherPrefs
 import com.algospider.kansolauncher.domain.SearchEngine
 import com.algospider.kansolauncher.domain.SystemSnapshot
 import com.algospider.kansolauncher.ui.components.AppIconResolver
-import com.algospider.kansolauncher.ui.components.SheetLiquidDragHandle
+import com.algospider.kansolauncher.ui.components.KansoModalSheet
 import com.algospider.kansolauncher.ui.components.SystemActionRow
 import com.algospider.kansolauncher.ui.theme.BindLazyListScrollMotionAndHaptics
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
+import com.algospider.kansolauncher.ui.theme.KansoRadii
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.MotionTokens
 import com.algospider.kansolauncher.ui.theme.formationDirectionalMorph
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -136,12 +136,9 @@ fun DockManagerSheet(
         )
     }
 
-    ModalBottomSheet(
+    KansoModalSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = palette.sheetFill,
-        scrimColor = Color.Black.copy(alpha = 0.56f),
-        dragHandle = { SheetLiquidDragHandle(palette.rimGlow) }
+        sheetState = sheetState
     ) {
         BackHandler(onBack = onDismiss)
         Box(
@@ -207,13 +204,10 @@ fun DockManagerSheet(
                         actionLabel = "Grant",
                         isActive = false,
                         modifier = Modifier
-                            .liquidGlass(
-                                cornerRadius = 14.dp,
-                                fill = palette.subtlePillFill,
-                                rimGlow = GlassTokens.Accent.copy(alpha = 0.65f),
-                                borderWidth = 0.8.dp,
-                                highlightStrength = palette.borderHighlightStrength * 0.8f,
-                                innerHighlightAlpha = palette.innerHighlightAlpha * 0.7f
+                            .kansoGlass(
+                                role = GlassSurfaceRole.Control,
+                                cornerRadius = KansoRadii.Input,
+                                active = true
                             )
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                             .testTag("dock_manager_usage_banner"),

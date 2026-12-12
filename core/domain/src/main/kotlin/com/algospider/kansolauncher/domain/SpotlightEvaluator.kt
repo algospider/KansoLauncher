@@ -8,11 +8,12 @@ import kotlin.math.round
 object SpotlightEvaluator {
 
     private val percentOfRegex = Regex("""^\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*%\s+of\s+(.+?)\s*$""", RegexOption.IGNORE_CASE)
-    private val unitConversionRegex = Regex("""^\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*([a-zA-Z]+)\s+(?:to|in)\s+([a-zA-Z]+)\s*$""", RegexOption.IGNORE_CASE)
+    private val unitConversionRegex = Regex("""^\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*([a-zA-Z0-9/]+)\s+(?:to|in)\s+([a-zA-Z0-9/]+)\s*$""", RegexOption.IGNORE_CASE)
 
-    fun evaluate(rawQuery: String): SpotlightEvalResult? {
+    fun evaluate(rawQuery: String, nowEpochMs: Long = System.currentTimeMillis()): SpotlightEvalResult? {
         val trimmed = rawQuery.trim()
         if (trimmed.isEmpty()) return null
+        SpotlightExtras.evaluateExtras(trimmed, nowEpochMs)?.let { return it }
         evaluateUnitConversion(trimmed)?.let { return it }
         val math = evaluateMath(trimmed) ?: return null
         return SpotlightEvalResult(
@@ -90,7 +91,7 @@ object SpotlightEvaluator {
         return if (trimmed == "-0" || trimmed.isEmpty()) "0" else trimmed
     }
 
-    private enum class UnitCategory { LENGTH, MASS, TEMPERATURE, DATA, TIME }
+    private enum class UnitCategory { LENGTH, MASS, TEMPERATURE, DATA, TIME, SPEED, AREA, VOLUME, PRESSURE }
 
     private data class UnitDef(
         val canonicalKey: String,
@@ -149,6 +150,35 @@ object SpotlightEvaluator {
         "hr", "hrs", "hour", "hours", "h" -> UnitDef("hr", "hr", UnitCategory.TIME, 3600.0)
         "min", "mins", "minute", "minutes" -> UnitDef("min", "min", UnitCategory.TIME, 60.0)
         "s", "sec", "secs", "second", "seconds" -> UnitDef("s", "s", UnitCategory.TIME, 1.0)
+        "day", "days", "d" -> UnitDef("day", "days", UnitCategory.TIME, 86_400.0)
+
+        // Speed (base: m/s)
+        "mps", "m/s" -> UnitDef("mps", "m/s", UnitCategory.SPEED, 1.0)
+        "kmh", "kph", "km/h" -> UnitDef("kmh", "km/h", UnitCategory.SPEED, 1000.0 / 3600.0)
+        "mph" -> UnitDef("mph", "mph", UnitCategory.SPEED, 1609.344 / 3600.0)
+        "kn", "kt", "kts", "knot", "knots" -> UnitDef("kn", "knots", UnitCategory.SPEED, 1852.0 / 3600.0)
+
+        // Area (base: m²)
+        "sqm", "m2" -> UnitDef("sqm", "m²", UnitCategory.AREA, 1.0)
+        "sqft", "ft2" -> UnitDef("sqft", "ft²", UnitCategory.AREA, 0.09290304)
+        "acre", "acres" -> UnitDef("acre", "acres", UnitCategory.AREA, 4046.8564224)
+        "ha", "hectare", "hectares" -> UnitDef("ha", "ha", UnitCategory.AREA, 10_000.0)
+        "sqkm", "km2" -> UnitDef("sqkm", "km²", UnitCategory.AREA, 1_000_000.0)
+        "sqmi", "mi2" -> UnitDef("sqmi", "mi²", UnitCategory.AREA, 2_589_988.110336)
+
+        // Volume (base: liter)
+        "l", "liter", "liters", "litre", "litres" -> UnitDef("l", "L", UnitCategory.VOLUME, 1.0)
+        "ml", "milliliter", "milliliters" -> UnitDef("ml", "mL", UnitCategory.VOLUME, 0.001)
+        "gal", "gallon", "gallons" -> UnitDef("gal", "gal", UnitCategory.VOLUME, 3.785411784)
+        "cup", "cups" -> UnitDef("cup", "cups", UnitCategory.VOLUME, 0.2365882365)
+        "floz" -> UnitDef("floz", "fl oz", UnitCategory.VOLUME, 0.0295735295625)
+
+        // Pressure (base: kPa)
+        "kpa" -> UnitDef("kpa", "kPa", UnitCategory.PRESSURE, 1.0)
+        "hpa" -> UnitDef("hpa", "hPa", UnitCategory.PRESSURE, 0.1)
+        "bar" -> UnitDef("bar", "bar", UnitCategory.PRESSURE, 100.0)
+        "psi" -> UnitDef("psi", "psi", UnitCategory.PRESSURE, 6.894757293)
+        "atm" -> UnitDef("atm", "atm", UnitCategory.PRESSURE, 101.325)
 
         else -> null
     }

@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import com.algospider.kansolauncher.domain.AppEntry
+import com.algospider.kansolauncher.domain.IconStyleMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -23,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.withContext
 
 class AppIconCache(
@@ -35,6 +37,7 @@ class AppIconCache(
     private val launcherApps: LauncherApps? = appContext.getSystemService(LauncherApps::class.java)
     private val userManager: UserManager? = appContext.getSystemService(UserManager::class.java)
     private val packageManager: PackageManager = appContext.packageManager
+    private val userHandleCache = ConcurrentHashMap<Int, UserHandle>()
 
     private val maxCacheBytes: Int = minOf(
         (Runtime.getRuntime().maxMemory() / 16L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt(),
@@ -51,6 +54,47 @@ class AppIconCache(
 
     @Volatile
     private var lastIconSizePx: Int = 0
+
+    @Volatile
+    private var activeIconPackPkg: String? = null
+
+    @Volatile
+    private var activeIconPackLoader: IconPackLoader? = null
+
+    @Volatile
+    private var activeIconStyle: IconStyleMode = IconStyleMode.ORIGINAL
+
+    @Volatile
+    private var monochromeTintArgb: Int = 0xFFF6FAFF.toInt()
+
+    val appearanceSignature: String
+        get() = "${activeIconPackPkg.orEmpty()}|${activeIconStyle.id}|${if (activeIconStyle != IconStyleMode.ORIGINAL) monochromeTintArgb else 0}"
+
+    fun configureAppearance(
+        iconPackPackage: String?,
+        monochromeIcons: Boolean,
+        iconStyle: IconStyleMode = if (monochromeIcons) IconStyleMode.CLEAR else IconStyleMode.ORIGINAL,
+        tintArgb: Int = 0xFFF6FAFF.toInt()
+    ) {
+        val cleanPkg = iconPackPackage?.trim()?.takeIf { it.isNotEmpty() }
+        val resolvedStyle = if (iconStyle != IconStyleMode.ORIGINAL) {
+            iconStyle
+        } else if (monochromeIcons) {
+            IconStyleMode.CLEAR
+        } else {
+            IconStyleMode.ORIGINAL
+        }
+        val changed = cleanPkg != activeIconPackPkg ||
+            resolvedStyle != activeIconStyle ||
+            (resolvedStyle != IconStyleMode.ORIGINAL && tintArgb != monochromeTintArgb)
+        if (!changed) return
+
+        activeIconPackPkg = cleanPkg
+        activeIconPackLoader = cleanPkg?.let { IconPackLoader(appContext, it) }
+        activeIconStyle = resolvedStyle
+        monochromeTintArgb = tintArgb
+        cache.evictAll()
+    }
 
     fun getCached(entry: AppEntry, iconSizePx: Int): ImageBitmap? {
         if (iconSizePx <= 0) return null
@@ -141,17 +185,37 @@ class AppIconCache(
 
     fun clear() {
         cache.evictAll()
+        userHandleCache.clear()
     }
 
     private fun loadAndRasterize(entry: AppEntry, iconSizePx: Int): ImageBitmap? {
         val userHandle = resolveUserHandle(entry.profileId)
-        val drawable = loadIconDrawable(entry, userHandle) ?: return null
+        val rawDrawable = loadIconDrawable(entry, userHandle)
+        val loader = activeIconPackLoader
+        val packBitmap = if (loader != null) {
+            loader.resolveIconBitmap(entry.packageName, entry.activityName, rawDrawable, iconSizePx)
+        } else {
+            null
+        }
         return try {
-            val bitmap = drawable.toBitmap(
-                width = iconSizePx,
-                height = iconSizePx,
-                config = Bitmap.Config.ARGB_8888
-            )
+            val isMonochrome = activeIconStyle != IconStyleMode.ORIGINAL
+            val bitmap = when {
+                packBitmap != null && isMonochrome ->
+                    IconPackLoader.rasterizeMonochrome(
+                        appContext,
+                        android.graphics.drawable.BitmapDrawable(appContext.resources, packBitmap),
+                        iconSizePx,
+                        monochromeTintArgb
+                    )
+                packBitmap != null -> packBitmap
+                rawDrawable == null -> return null
+                isMonochrome -> IconPackLoader.rasterizeMonochrome(appContext, rawDrawable, iconSizePx, monochromeTintArgb)
+                else -> rawDrawable.toBitmap(
+                    width = iconSizePx,
+                    height = iconSizePx,
+                    config = Bitmap.Config.ARGB_8888
+                )
+            }
             bitmap.prepareToDraw()
             bitmap.asImageBitmap()
         } catch (_: IllegalArgumentException) {
@@ -199,19 +263,8 @@ class AppIconCache(
         }
     }
 
-    private fun resolveUserHandle(profileId: Int): UserHandle? {
-        val myUser = Process.myUserHandle()
-        if (profileId == 0) return myUser
-        val la = launcherApps ?: return null
-        val um = userManager ?: return null
-        return try {
-            la.profiles.firstOrNull { profile ->
-                profile != myUser && um.getSerialNumberForUser(profile).toInt() == profileId
-            }
-        } catch (_: SecurityException) {
-            null
-        }
-    }
+    private fun resolveUserHandle(profileId: Int): UserHandle? =
+        ProfileIdResolver.resolveUserHandle(profileId, launcherApps, userManager, userHandleCache)
 
-    private fun cacheKey(entry: AppEntry, iconSizePx: Int): String = "${entry.key}@$iconSizePx"
+    private fun cacheKey(entry: AppEntry, iconSizePx: Int): String = "${entry.key}@$iconSizePx#$appearanceSignature"
 }

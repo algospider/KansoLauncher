@@ -9,8 +9,12 @@ import com.algospider.kansolauncher.domain.DockItem
 import com.algospider.kansolauncher.domain.FileItem
 import com.algospider.kansolauncher.domain.FinderBreadcrumb
 import com.algospider.kansolauncher.domain.FinderLocation
+import com.algospider.kansolauncher.domain.FinderPreview
 import com.algospider.kansolauncher.domain.HapticType
+import com.algospider.kansolauncher.domain.IconPackInfo
 import com.algospider.kansolauncher.domain.LauncherPrefs
+import com.algospider.kansolauncher.domain.PinnedShortcut
+import com.algospider.kansolauncher.domain.SettingsSection
 import com.algospider.kansolauncher.domain.SpotlightEvalResult
 import com.algospider.kansolauncher.domain.SystemSnapshot
 import com.algospider.kansolauncher.domain.UpdateCheckState
@@ -20,7 +24,7 @@ sealed interface LauncherOverlay {
     data object None : LauncherOverlay
     data object Finder : LauncherOverlay
     data object Search : LauncherOverlay
-    data object Settings : LauncherOverlay
+    data class Settings(val initialSection: SettingsSection = SettingsSection.HUB) : LauncherOverlay
     data class DockManager(val fromSettings: Boolean = false, val initialTab: Int = 0) : LauncherOverlay
     data class FolderActions(val folderId: String) : LauncherOverlay
     data object Setup : LauncherOverlay
@@ -31,6 +35,11 @@ sealed interface LauncherOverlay {
         val fromSearch: Boolean = false
     ) : LauncherOverlay
     data class FileActions(val item: FileItem) : LauncherOverlay
+    data class FileQuickLook(
+        val item: FileItem,
+        val preview: FinderPreview?,
+        val isLoading: Boolean
+    ) : LauncherOverlay
 }
 
 @Immutable
@@ -59,6 +68,8 @@ data class LauncherUiState(
     val hiddenApps: List<AppEntry> = emptyList(),
     val filteredApps: List<AppEntry> = emptyList(),
     val recentApps: List<AppEntry> = emptyList(),
+    val pinnedShortcuts: List<PinnedShortcut> = emptyList(),
+    val installedIconPacks: List<IconPackInfo> = emptyList(),
     val matchedCommands: List<CommandSpec> = emptyList(),
     val evalResult: SpotlightEvalResult? = null,
     val sectionLetters: List<Char> = emptyList(),

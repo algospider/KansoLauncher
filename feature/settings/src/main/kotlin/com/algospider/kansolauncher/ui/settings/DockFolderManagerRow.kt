@@ -59,13 +59,15 @@ import com.algospider.kansolauncher.ui.components.AppIconResolver
 import com.algospider.kansolauncher.ui.components.DockFolderMosaicIcon
 import com.algospider.kansolauncher.ui.components.GlassHairline
 import com.algospider.kansolauncher.ui.components.formatAppUsageSubtitle
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
+import com.algospider.kansolauncher.ui.theme.KansoRadii
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.MotionTokens
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 
 @Composable
 internal fun DockSearchBar(
@@ -75,18 +77,10 @@ internal fun DockSearchBar(
     onQueryChange: (String) -> Unit,
     onClear: () -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .liquidGlass(
-                cornerRadius = 12.dp,
-                fill = palette.subtlePillFill,
-                rimGlow = palette.rimGlow.copy(alpha = 0.55f),
-                borderWidth = 0.75.dp,
-                highlightStrength = palette.borderHighlightStrength * 0.7f,
-                innerHighlightAlpha = palette.innerHighlightAlpha * 0.6f
-            )
+            .kansoGlass(role = GlassSurfaceRole.Control)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -101,7 +95,7 @@ internal fun DockSearchBar(
             if (query.isEmpty()) {
                 Text(
                     text = placeholder,
-                    color = GlassTokens.TextMuted,
+                    color = GlassTokens.TextPlaceholder,
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -206,13 +200,10 @@ internal fun DockFolderManagerRow(
                     )
                 }
             )
-            .liquidGlass(
-                cornerRadius = 15.dp,
-                fill = palette.subtlePillFill,
-                rimGlow = if (isExpanded) GlassTokens.Accent.copy(alpha = 0.6f) else palette.rimGlow.copy(alpha = 0.45f),
-                borderWidth = 0.8.dp,
-                highlightStrength = palette.borderHighlightStrength * 0.75f,
-                innerHighlightAlpha = palette.innerHighlightAlpha * 0.65f
+            .kansoGlass(
+                role = GlassSurfaceRole.Panel,
+                cornerRadius = KansoRadii.Input,
+                active = isExpanded
             )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)

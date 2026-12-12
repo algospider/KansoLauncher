@@ -37,4 +37,6 @@ dependencies {
     api("androidx.compose.foundation:foundation")
     api("androidx.compose.material3:material3")
     api("androidx.compose.material:material-icons-extended:1.7.8")
+    api("androidx.graphics:graphics-shapes:1.1.0")
+    api("io.github.fletchmckee.liquid:liquid:1.1.1")
 }

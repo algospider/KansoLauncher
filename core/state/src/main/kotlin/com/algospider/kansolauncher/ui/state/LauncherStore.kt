@@ -10,12 +10,15 @@ import com.algospider.kansolauncher.domain.FileItem
 import com.algospider.kansolauncher.domain.FileSortMode
 import com.algospider.kansolauncher.domain.FinderViewMode
 import com.algospider.kansolauncher.domain.HapticType
+import com.algospider.kansolauncher.domain.IconPackInfo
 import com.algospider.kansolauncher.domain.LaunchBounds
 import com.algospider.kansolauncher.domain.LauncherPrefs
 import com.algospider.kansolauncher.domain.NoOpFileGateway
 import com.algospider.kansolauncher.domain.NoOpUpdateGateway
+import com.algospider.kansolauncher.domain.PinnedShortcut
 import com.algospider.kansolauncher.domain.PrefsGateway
 import com.algospider.kansolauncher.domain.QuickCommandId
+import com.algospider.kansolauncher.domain.SettingsSection
 import com.algospider.kansolauncher.domain.SystemGateway
 import com.algospider.kansolauncher.domain.UpdateGateway
 import kotlinx.coroutines.CoroutineDispatcher
@@ -44,6 +47,7 @@ class LauncherStore(
     private val updateGateway: UpdateGateway = NoOpUpdateGateway
 ) {
     private val internalState = MutableStateFlow(InternalUiState())
+    private val installedIconPacksFlow = MutableStateFlow<List<IconPackInfo>>(emptyList())
     private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 32)
     val effects: SharedFlow<UiEffect> = _effects.asSharedFlow()
 
@@ -61,9 +65,17 @@ class LauncherStore(
         catalogGateway.apps,
         combine(prefsGateway.prefs, prefsGateway.isPrefsLoaded, ::PrefsAndLoaded),
         prefsGateway.usage,
-        systemGateway.snapshot
-    ) { internal, allApps, prefsBundle, usage, snapshot ->
-        CoreStoreInputs(internal, allApps, prefsBundle.prefs, prefsBundle.prefsLoaded, usage, snapshot)
+        combine(systemGateway.snapshot, installedIconPacksFlow, ::Pair)
+    ) { internal, allApps, prefsBundle, usage, sysAndPacks ->
+        CoreStoreInputs(
+            internal = internal,
+            allApps = allApps,
+            prefs = prefsBundle.prefs,
+            prefsLoaded = prefsBundle.prefsLoaded,
+            usage = usage,
+            snapshot = sysAndPacks.first,
+            installedIconPacks = sysAndPacks.second
+        )
     }
 
     val uiState: StateFlow<LauncherUiState> = combine(
@@ -96,7 +108,7 @@ class LauncherStore(
         ioDispatcher = ioDispatcher,
         emitEffect = { _effects.tryEmit(it) },
         onOpenFinder = { openFinder() },
-        onOpenSettings = { onOpenSettings() },
+        onOpenSettings = { section -> onOpenSettings(section) },
         onOpenDockManager = { onOpenDockManager(fromSettings = false) },
         onCloseSearch = { closeSearch() },
         onUpdatePrefs = ::onUpdatePrefs
@@ -104,6 +116,7 @@ class LauncherStore(
 
     init {
         scope.launch { catalogGateway.refreshCatalog() }
+        scope.launch { installedIconPacksFlow.value = catalogGateway.loadInstalledIconPacks() }
         scope.launch { prefsGateway.refreshSystemUsage() }
         scope.launch {
             combine(catalogGateway.apps, catalogGateway.hasInitialLoad) { apps, loaded ->
@@ -158,7 +171,7 @@ class LauncherStore(
     }
 
     fun onFileItemClick(item: FileItem) = finder.openItem(item = item, chooser = false)
-
+    fun onFileQuickLook(item: FileItem) = finder.openQuickLook(item)
     fun onFileItemLongClick(item: FileItem) {
         _effects.tryEmit(UiEffect.Haptic(HapticType.LONG_PRESS))
         internalState.update { it.copy(overlay = LauncherOverlay.FileActions(item)) }
@@ -372,6 +385,11 @@ class LauncherStore(
         _effects.tryEmit(UiEffect.RequestUsageAccess)
     }
 
+    fun onRequestNotificationAccess() = actions.requestNotificationAccess()
+    fun onClearAppNotifications(packageName: String, profileId: Int = 0) = actions.clearAppNotifications(packageName, profileId)
+    fun onMediaPlayPause() = actions.toggleMediaPlayPause()
+    fun onMediaNext() = actions.skipMediaNext()
+    fun onOpenActiveMediaApp() = actions.openActiveMediaApp()
     fun onCheckForUpdates() {
         _effects.tryEmit(UiEffect.Haptic(HapticType.TAP))
         updateGateway.checkForUpdates()
@@ -394,14 +412,15 @@ class LauncherStore(
 
     fun onDismissUpdateState() = updateGateway.dismissUpdateState()
 
-    fun onOpenSettings() {
+    fun onOpenSettings(section: SettingsSection = SettingsSection.HUB) {
         actions.cancelShortcutLoads()
+        scope.launch { installedIconPacksFlow.value = catalogGateway.loadInstalledIconPacks() }
         internalState.update {
             it.copy(
                 query = "",
                 prevQueryLength = 0,
                 finderQuery = "",
-                overlay = LauncherOverlay.Settings,
+                overlay = LauncherOverlay.Settings(section),
                 activeDockFolderId = null,
                 selectedResultIndex = 0
             )
@@ -434,6 +453,14 @@ class LauncherStore(
     fun onCommandClick(id: QuickCommandId) = actions.executeCommand(id)
     fun onShortcutClick(shortcut: AppShortcutSummary, bounds: LaunchBounds? = null) =
         actions.launchShortcut(shortcut, bounds)
+    fun onLaunchPinnedShortcut(shortcut: PinnedShortcut, bounds: LaunchBounds? = null) =
+        actions.launchShortcut(shortcut.toSummary(), bounds)
+    fun onRemovePinnedShortcut(key: String) {
+        _effects.tryEmit(UiEffect.Haptic(HapticType.TICK))
+        onUpdatePrefs { prefs ->
+            prefs.copy(pinnedShortcuts = prefs.pinnedShortcuts.filterNot { it.key == key })
+        }
+    }
     fun onSubmitSearch() = actions.submitSearch()
     fun onWebSearchClick() = actions.openWebSearch()
     fun onCopyEvalResult() = actions.copyEvalResult()

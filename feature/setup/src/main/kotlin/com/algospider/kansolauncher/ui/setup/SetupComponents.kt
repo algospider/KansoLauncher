@@ -24,9 +24,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
-import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 
 @Composable
 internal fun SetupBridgeCard(
@@ -38,17 +38,13 @@ internal fun SetupBridgeCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .liquidGlass(
-                cornerRadius = 16.dp,
-                fill = palette.panelFill,
-                rimGlow = if (isGranted) GlassTokens.Live else palette.rimGlow.copy(alpha = 0.6f),
-                borderWidth = 0.8.dp,
-                highlightStrength = palette.borderHighlightStrength * 0.8f,
-                innerHighlightAlpha = palette.innerHighlightAlpha * 0.7f
+            .kansoGlass(
+                role = GlassSurfaceRole.Panel,
+                active = isGranted,
+                activeRimColor = GlassTokens.Live
             )
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -98,18 +94,10 @@ internal fun SetupGestureRow(
     title: String,
     detail: String
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .liquidGlass(
-                cornerRadius = 16.dp,
-                fill = palette.panelFill,
-                rimGlow = rimGlow.copy(alpha = 0.5f),
-                borderWidth = 0.75.dp,
-                highlightStrength = palette.borderHighlightStrength * 0.75f,
-                innerHighlightAlpha = palette.innerHighlightAlpha * 0.65f
-            )
+            .kansoGlass(role = GlassSurfaceRole.Panel)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp)

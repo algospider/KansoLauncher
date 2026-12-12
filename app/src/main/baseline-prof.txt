@@ -1,0 +1,15 @@
+HSPLcom/algospider/kansolauncher/MainActivity;->**(**)**
+HSPLcom/algospider/kansolauncher/KansoApp;->**(**)**
+HSPLcom/algospider/kansolauncher/KansoHostKt;->**(**)**
+HSPLcom/algospider/kansolauncher/ui/home/**->**(**)**
+HSPLcom/algospider/kansolauncher/ui/search/**->**(**)**
+HSPLcom/algospider/kansolauncher/ui/finder/**->**(**)**
+HSPLcom/algospider/kansolauncher/ui/theme/**->**(**)**
+HSPLcom/algospider/kansolauncher/ui/components/**->**(**)**
+HSPLcom/algospider/kansolauncher/data/AppIconCache;->**(**)**
+HSPLcom/algospider/kansolauncher/data/LauncherCatalogRepository;->**(**)**
+HSPLcom/algospider/kansolauncher/domain/SearchEngine;->**(**)**
+HSPLcom/algospider/kansolauncher/domain/SpotlightEvaluator;->**(**)**
+HSPLandroidx/compose/foundation/lazy/LazyListState;->**(**)**
+HSPLandroidx/compose/foundation/lazy/grid/LazyGridState;->**(**)**
+HSPLio/github/fletchmckee/liquid/**->**(**)**

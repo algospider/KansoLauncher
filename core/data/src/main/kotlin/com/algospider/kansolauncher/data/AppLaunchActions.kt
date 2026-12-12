@@ -1,5 +1,6 @@
 package com.algospider.kansolauncher.data
 
+import android.app.ActivityOptions
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
@@ -7,9 +8,13 @@ import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.graphics.Rect
+import android.os.Build
+import android.os.Bundle
 import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
+import android.view.View
+import android.window.SplashScreen
 import androidx.core.net.toUri
 import com.algospider.kansolauncher.domain.AppEntry
 import com.algospider.kansolauncher.domain.AppShortcutSummary
@@ -75,16 +80,36 @@ internal class AppLaunchActions(
         }
     }
 
+    @Volatile
+    var hostRootViewProvider: (() -> View?)? = null
+
+    private fun buildLaunchOptions(rect: Rect?): Bundle? {
+        val rootView = hostRootViewProvider?.invoke()?.takeIf { it.isAttachedToWindow }
+        val options = when {
+            rect != null && rootView != null && rect.width() > 0 && rect.height() > 0 ->
+                ActivityOptions.makeClipRevealAnimation(rootView, rect.left, rect.top, rect.width(), rect.height())
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                ActivityOptions.makeBasic()
+            else -> null
+        } ?: return null
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching { options.setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_ICON) }
+        }
+        return runCatching { options.toBundle() }.getOrNull()
+    }
+
     fun launchApp(entry: AppEntry, sourceBounds: LaunchBounds?): LaunchResult {
         val component = ComponentName(entry.packageName, entry.activityName)
         val rect = sourceBounds?.let { Rect(it.left, it.top, it.right, it.bottom) }
+        val options = buildLaunchOptions(rect)
         val userHandle = profileMap[entry.profileId]
             ?: if (entry.profileId == 0) Process.myUserHandle() else null
 
         val la = launcherApps
         if (la != null && userHandle != null) {
             return try {
-                la.startMainActivity(component, userHandle, rect, null)
+                la.startMainActivity(component, userHandle, rect, options)
                 LaunchResult.Launched
             } catch (e: ActivityNotFoundException) {
                 LaunchResult.Failed(e.localizedMessage ?: "Activity not found for ${entry.label}")
@@ -132,8 +157,9 @@ internal class AppLaunchActions(
             else return LaunchResult.Failed("Profile unavailable for shortcut")
 
         val rect = sourceBounds?.let { Rect(it.left, it.top, it.right, it.bottom) }
+        val options = buildLaunchOptions(rect)
         return try {
-            la.startShortcut(summary.packageName, summary.id, rect, null, userHandle)
+            la.startShortcut(summary.packageName, summary.id, rect, options, userHandle)
             LaunchResult.Launched
         } catch (e: ActivityNotFoundException) {
             LaunchResult.Failed(e.localizedMessage ?: "Shortcut unavailable")

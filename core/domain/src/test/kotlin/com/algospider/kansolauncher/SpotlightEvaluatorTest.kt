@@ -5,6 +5,7 @@ import com.algospider.kansolauncher.domain.SpotlightEvaluator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpotlightEvaluatorTest {
@@ -153,5 +154,55 @@ class SpotlightEvaluatorTest {
         assertNull(SpotlightEvaluator.evaluate("hello"))
         assertNull(SpotlightEvaluator.evaluate("1 / 0"))
         assertNull(SpotlightEvaluator.evaluate("10 km to kg"))
+    }
+
+    @Test
+    fun radix_units_percent_ratio_and_timezones() {
+        assertEquals("255", SpotlightEvaluator.evaluate("0xff to dec")?.displayValue)
+        assertEquals("0xFF", SpotlightEvaluator.evaluate("255 to hex")?.displayValue)
+        assertEquals("0b101010", SpotlightEvaluator.evaluate("42 to bin")?.displayValue)
+        assertEquals("22", SpotlightEvaluator.evaluate("0b10110 to dec")?.displayValue)
+
+        assertEquals("40%", SpotlightEvaluator.evaluate("80 as % of 200")?.displayValue)
+        assertEquals("62.137119 mph", SpotlightEvaluator.evaluateUnitConversion("100 kmh to mph")?.displayValue)
+        assertEquals("43560 ft²", SpotlightEvaluator.evaluateUnitConversion("1 acre to sqft")?.displayValue)
+        assertEquals("7.570824 L", SpotlightEvaluator.evaluateUnitConversion("2 gal to l")?.displayValue)
+        assertTrue((SpotlightEvaluator.evaluateUnitConversion("32 psi to bar")?.displayValue ?: "").startsWith("2.206"))
+
+        // 2026-12-12T12:00:00Z -> UTC = 12:00, IST = 17:30, Tokyo = 21:00
+        val fixedEpoch = java.time.Instant.parse("2026-12-12T12:00:00Z").toEpochMilli()
+        val utcRes = SpotlightEvaluator.evaluate("now in utc", nowEpochMs = fixedEpoch)
+        val istRes = SpotlightEvaluator.evaluate("now in ist", nowEpochMs = fixedEpoch)
+        val tyRes = SpotlightEvaluator.evaluate("now in tokyo", nowEpochMs = fixedEpoch)
+        assertTrue(utcRes?.displayValue?.startsWith("12:00") == true)
+        assertTrue(istRes?.displayValue?.startsWith("17:30") == true)
+        assertTrue(tyRes?.displayValue?.startsWith("21:00") == true)
+    }
+
+    @Test
+    fun color_epoch_and_date_offset_utilities() {
+        val hexColor = SpotlightEvaluator.evaluate("#38bdf8")
+        assertNotNull(hexColor)
+        assertEquals("#38BDF8", hexColor?.copyValue)
+        assertEquals("#38BDF8 · rgb(56, 189, 248)", hexColor?.displayValue)
+        assertEquals(0xFF38BDF8L, hexColor?.swatchArgb)
+
+        val rgbColor = SpotlightEvaluator.evaluate("rgb(16, 185, 129)")
+        assertEquals("#10B981", rgbColor?.copyValue)
+        assertEquals(0xFF10B981L, rgbColor?.swatchArgb)
+        assertNull(SpotlightEvaluator.evaluate("rgb(299, 0, 0)"))
+
+        val fixedEpoch = java.time.Instant.parse("2026-12-12T12:00:00Z").toEpochMilli()
+        val epochNow = SpotlightEvaluator.evaluate("epoch now", nowEpochMs = fixedEpoch)
+        assertEquals((fixedEpoch / 1000L).toString(), epochNow?.copyValue)
+
+        val parsedEpoch = SpotlightEvaluator.evaluate("1700000000", nowEpochMs = fixedEpoch)
+        assertNotNull(parsedEpoch)
+        assertTrue(parsedEpoch!!.expressionLabel.contains("Unix seconds"))
+
+        val plusDays = SpotlightEvaluator.evaluate("now + 5d", nowEpochMs = fixedEpoch)
+        assertNotNull(plusDays)
+        assertTrue(plusDays!!.expressionLabel.contains("+5d"))
+        assertTrue(plusDays.displayValue.contains("Dec 17"))
     }
 }

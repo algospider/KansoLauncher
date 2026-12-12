@@ -40,13 +40,14 @@ import androidx.compose.ui.unit.sp
 import com.algospider.kansolauncher.domain.FinderViewMode
 import com.algospider.kansolauncher.ui.components.WindowCloseButton
 import com.algospider.kansolauncher.ui.components.rememberPressScale
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.formationModeSwap
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 
 @Composable
 internal fun FinderToolbar(
@@ -82,13 +83,9 @@ internal fun FinderToolbar(
                 modifier = Modifier
                     .testTag("finder_up_btn")
                     .size(32.dp)
-                    .liquidGlass(
-                        cornerRadius = 9.dp,
-                        fill = palette.subtlePillFill,
-                        rimGlow = palette.rimGlow.copy(alpha = if (canGoUp) 0.5f else 0.2f),
-                        borderWidth = 0.75.dp,
-                        highlightStrength = palette.borderHighlightStrength * if (canGoUp) 0.75f else 0.3f,
-                        innerHighlightAlpha = palette.innerHighlightAlpha * 0.55f
+                    .kansoGlass(
+                        role = GlassSurfaceRole.Control,
+                        rimOverride = palette.rimGlow.copy(alpha = if (canGoUp) 0.5f else 0.2f)
                     )
                     .alpha(if (canGoUp) 1f else 0.42f)
                     .clickable(enabled = canGoUp, role = Role.Button) {
@@ -124,14 +121,7 @@ internal fun FinderToolbar(
 
             Box(
                 modifier = Modifier
-                    .liquidGlass(
-                        cornerRadius = 99.dp,
-                        fill = palette.subtlePillFill,
-                        rimGlow = palette.rimGlow.copy(alpha = 0.45f),
-                        borderWidth = 0.75.dp,
-                        highlightStrength = palette.borderHighlightStrength * 0.7f,
-                        innerHighlightAlpha = palette.innerHighlightAlpha * 0.55f
-                    )
+                    .kansoGlass(role = GlassSurfaceRole.Pill)
                     .padding(horizontal = 7.dp, vertical = 2.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -195,7 +185,6 @@ private fun ToolbarIconButton(
     useDetentHaptic: Boolean = false,
     onClick: () -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
     val interactionSource = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interactionSource)
@@ -207,13 +196,9 @@ private fun ToolbarIconButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .liquidGlass(
-                cornerRadius = 9.dp,
-                fill = if (active) GlassTokens.AccentSubtle else palette.subtlePillFill,
-                rimGlow = if (active) GlassTokens.Accent else palette.rimGlow.copy(alpha = 0.45f),
-                borderWidth = 0.75.dp,
-                highlightStrength = palette.borderHighlightStrength * 0.75f,
-                innerHighlightAlpha = palette.innerHighlightAlpha * 0.55f
+            .kansoGlass(
+                role = GlassSurfaceRole.Control,
+                active = active
             )
             .clickable(
                 interactionSource = interactionSource,

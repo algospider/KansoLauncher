@@ -24,11 +24,14 @@ sealed interface LaunchResult {
 sealed interface CommandExecResult {
     data object Executed : CommandExecResult
     data object OpenKansoSettings : CommandExecResult
+    data object OpenKansoGuide : CommandExecResult
     data object OpenDockManager : CommandExecResult
     data object CheckForUpdates : CommandExecResult
     data object OpenFinder : CommandExecResult
     data object RequestDefaultHomeRole : CommandExecResult
+    data object OpenedNotificationAccess : CommandExecResult
     data class ToggledTorch(val isOn: Boolean) : CommandExecResult
+    data class ToggledPrivateSpace(val isLocked: Boolean) : CommandExecResult
     data class Failed(val message: String) : CommandExecResult
 }
 
@@ -62,6 +65,88 @@ enum class GlassThemeMode(val id: String, val label: String) {
     companion object {
         fun fromId(id: String?): GlassThemeMode = entries.firstOrNull { it.id == id } ?: LIQUID
     }
+}
+
+enum class HomeDoubleTapAction(val id: String, val label: String) {
+    SETTINGS("settings", "Settings"),
+    SPOTLIGHT("spotlight", "Spotlight"),
+    FINDER("finder", "Finder"),
+    NONE("none", "Off");
+
+    companion object {
+        fun fromId(id: String?): HomeDoubleTapAction = entries.firstOrNull { it.id == id } ?: SETTINGS
+    }
+}
+
+enum class HomeSwipeDownAction(val id: String, val label: String) {
+    SPOTLIGHT("spotlight", "Search"),
+    FINDER("finder", "Finder"),
+    TORCH("torch", "Flashlight"),
+    NONE("none", "Off");
+
+    companion object {
+        fun fromId(id: String?): HomeSwipeDownAction = entries.firstOrNull { it.id == id } ?: SPOTLIGHT
+    }
+}
+
+enum class IconStyleMode(val id: String, val label: String) {
+    ORIGINAL("original", "Original"),
+    CLEAR("clear", "Clear"),
+    TINTED("tinted", "Tinted");
+
+    companion object {
+        fun fromId(id: String?): IconStyleMode = entries.firstOrNull { it.id == id } ?: ORIGINAL
+    }
+}
+
+data class NotificationSummary(
+    val packageName: String,
+    val count: Int,
+    val latestTitle: String,
+    val latestText: String,
+    val postTimeMs: Long,
+    val profileId: Int = 0
+)
+
+fun notificationSummaryKey(profileId: Int, packageName: String): String = "$profileId:$packageName"
+
+fun notificationSummaryFor(app: AppEntry, map: Map<String, NotificationSummary>): NotificationSummary? =
+    map[notificationSummaryKey(app.profileId, app.packageName)]
+        ?: if (app.profileId == 0) map[app.packageName] else null
+
+data class MediaSessionSummary(
+    val packageName: String,
+    val appLabel: String,
+    val title: String,
+    val artist: String,
+    val isPlaying: Boolean
+)
+
+sealed interface FinderPreview {
+    val path: String
+
+    data class Image(
+        override val path: String,
+        val widthPx: Int,
+        val heightPx: Int
+    ) : FinderPreview
+
+    data class Text(
+        override val path: String,
+        val content: String,
+        val truncated: Boolean,
+        val lineCount: Int
+    ) : FinderPreview
+
+    data class Apk(
+        override val path: String,
+        val appLabel: String,
+        val packageName: String,
+        val versionName: String,
+        val versionCode: Long,
+        val minSdk: Int?,
+        val targetSdk: Int?
+    ) : FinderPreview
 }
 
 enum class FileSortMode(val id: String, val label: String) {
@@ -172,6 +257,28 @@ data class AppShortcutSummary(
     val profileId: Int = 0
 )
 
+data class PinnedShortcut(
+    val id: String,
+    val packageName: String,
+    val shortLabel: String,
+    val profileId: Int = 0
+) {
+    val key: String get() = "$profileId:$packageName#$id"
+
+    fun toSummary(): AppShortcutSummary = AppShortcutSummary(
+        id = id,
+        packageName = packageName,
+        shortLabel = shortLabel,
+        longLabel = null,
+        profileId = profileId
+    )
+}
+
+data class IconPackInfo(
+    val packageName: String,
+    val label: String
+)
+
 data class LauncherPrefs(
     val pinnedKeys: List<String> = emptyList(),
     val hiddenKeys: Set<String> = emptySet(),
@@ -180,6 +287,11 @@ data class LauncherPrefs(
     val glassBlurEnabled: Boolean = true,
     val scrimStrength: Float = 0.62f,
     val glassTransparency: Float = 0.65f,
+    val iconPackPackage: String? = null,
+    val monochromeIcons: Boolean = false,
+    val iconStyle: IconStyleMode = IconStyleMode.ORIGINAL,
+    val showNotificationBadges: Boolean = true,
+    val pinnedShortcuts: List<PinnedShortcut> = emptyList(),
     val dockCurveStrength: Float = 0.65f,
     val dockCenterZoom: Float = 1.42f,
     val dockIconScale: Float = 1.0f,
@@ -188,6 +300,9 @@ data class LauncherPrefs(
     val showDockSpotlight: Boolean = true,
     val showDockCenterLabel: Boolean = true,
     val showHomeDatePill: Boolean = true,
+    val showHomeMediaPill: Boolean = true,
+    val homeDoubleTapAction: HomeDoubleTapAction = HomeDoubleTapAction.SETTINGS,
+    val homeSwipeDownAction: HomeSwipeDownAction = HomeSwipeDownAction.SPOTLIGHT,
     val dockSortMode: DockSortMode = DockSortMode.SMART,
     val dockSmartFriction: Boolean = true,
     val dockFolders: List<DockFolder> = emptyList(),
@@ -202,15 +317,38 @@ data class LauncherPrefs(
     val finderSortMode: FileSortMode = FileSortMode.NAME,
     val finderViewMode: FinderViewMode = FinderViewMode.LIST,
     val finderShowHidden: Boolean = false
-)
+) {
+    val effectiveIconStyle: IconStyleMode
+        get() = when {
+            iconStyle != IconStyleMode.ORIGINAL -> iconStyle
+            monochromeIcons -> IconStyleMode.CLEAR
+            else -> IconStyleMode.ORIGINAL
+        }
+}
+
+enum class SettingsSection(val title: String) {
+    HUB("Kanso Settings"),
+    APPEARANCE("Glass & Icons"),
+    DOCK("Curved Dock & Folders"),
+    SEARCH_FINDER("Spotlight & Finder"),
+    GESTURES("Gestures & Motion"),
+    PERMISSIONS("Permissions & Hidden"),
+    GUIDE("Kanso Guide"),
+    UPDATES("Updates & About")
+}
 
 enum class QuickCommandId {
     KANSO_SETTINGS,
+    KANSO_GUIDE,
     DOCK_MANAGER,
     CHECK_UPDATES,
     FINDER,
     DEFAULT_HOME,
     TORCH_TOGGLE,
+    PRIVATE_SPACE_TOGGLE,
+    NOTIFICATION_ACCESS,
+    MEDIA_PLAY_PAUSE,
+    MEDIA_NEXT,
     TIMER,
     WIFI,
     BLUETOOTH,
@@ -235,7 +373,8 @@ data class CommandSpec(
 data class SpotlightEvalResult(
     val displayValue: String,
     val expressionLabel: String,
-    val copyValue: String
+    val copyValue: String,
+    val swatchArgb: Long? = null
 )
 
 enum class NetworkKind { WIFI, CELLULAR, ETHERNET, OFFLINE, UNKNOWN }
@@ -254,10 +393,15 @@ data class SystemSnapshot(
     val airBridgeInstalled: Boolean = false,
     val airBridgeStatus: AirBridgeStatus = AirBridgeStatus.UNAVAILABLE,
     val isDefaultHome: Boolean = false,
+    val hasPrivateSpace: Boolean = false,
+    val isPrivateSpaceLocked: Boolean = false,
     val crossWindowBlurEnabled: Boolean = false,
     val wallpaperSupportsDarkText: Boolean = false,
     val wallpaperPrimaryArgb: Int? = null,
     val wallpaperSecondaryArgb: Int? = null,
     val hasAllFilesAccess: Boolean = false,
-    val hasUsageAccess: Boolean = false
+    val hasUsageAccess: Boolean = false,
+    val notificationAccessGranted: Boolean = false,
+    val activeNotifications: Map<String, NotificationSummary> = emptyMap(),
+    val activeMedia: MediaSessionSummary? = null
 )

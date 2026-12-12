@@ -9,9 +9,35 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.algospider.kansolauncher.domain.GlassThemeMode
 import com.algospider.kansolauncher.domain.SystemSnapshot
+
+/** Semantic surface hierarchy ensuring every screen renders the exact same glass physics. */
+enum class GlassSurfaceRole(
+    val defaultCornerRadius: Dp
+) {
+    Window(KansoRadii.Window),
+    Sheet(KansoRadii.Dialog),
+    Panel(KansoRadii.Panel),
+    Control(KansoRadii.Control),
+    Pill(KansoRadii.Pill),
+    Elevated(KansoRadii.Panel),
+    Dock(KansoRadii.Window),
+    DockIcon(KansoRadii.DockIcon)
+}
+
+@Immutable
+data class GlassSurfaceSpec(
+    val fill: Color,
+    val secondaryFill: Color,
+    val rimGlow: Color,
+    val borderWidth: Dp,
+    val highlightStrength: Float,
+    val innerHighlightAlpha: Float,
+    val applyRefraction: Boolean = false
+)
 
 @Immutable
 data class AdaptiveGlassPalette(
@@ -19,6 +45,7 @@ data class AdaptiveGlassPalette(
     val blurActive: Boolean,
     val panelFill: Color,
     val subtlePillFill: Color,
+    val controlFill: Color = GlassTokens.GlassFillSubtle,
     val elevatedFill: Color,
     val sheetFill: Color,
     val dockFill: Color = GlassTokens.DockGlassFill,
@@ -27,15 +54,102 @@ data class AdaptiveGlassPalette(
     val innerHighlightAlpha: Float = 0.14f,
     val spotlightBackdrop: Brush,
     val homeScrim: Brush,
+    val modalScrim: Color = GlassTokens.ModalSheetScrim,
+    val dialogBackdropScrim: Color = GlassTokens.DialogBackdropScrim,
+    val refractionFrost: Dp = KansoGlassPhysics.RefractionFrostObsidian,
+    val refractionTint: Color = Color.Transparent,
     val textShadowAlpha: Float,
     val borderHighlightStrength: Float
 ) {
+    fun surfaceSpec(
+        role: GlassSurfaceRole,
+        active: Boolean = false,
+        activeRimColor: Color? = null,
+        rimOverride: Color? = null,
+        fillOverride: Color? = null
+    ): GlassSurfaceSpec {
+        val activeRim = activeRimColor ?: GlassTokens.Accent
+        val baseFill = when (role) {
+            GlassSurfaceRole.Window -> panelFill
+            GlassSurfaceRole.Sheet -> sheetFill
+            GlassSurfaceRole.Panel -> subtlePillFill
+            GlassSurfaceRole.Control -> controlFill
+            GlassSurfaceRole.Pill -> menuBarFill
+            GlassSurfaceRole.Elevated -> elevatedFill
+            GlassSurfaceRole.Dock -> dockFill
+            GlassSurfaceRole.DockIcon -> elevatedFill
+        }
+        val activeFill = if (active) {
+            lerp(elevatedFill, activeRim, 0.18f).copy(
+                alpha = maxOf(GlassTokens.AccentSubtle.alpha, (baseFill.alpha + 0.14f)).coerceIn(0.18f, 0.88f)
+            )
+        } else {
+            baseFill
+        }
+        val resolvedFill = fillOverride ?: activeFill
+        val resolvedSecondary = when (role) {
+            GlassSurfaceRole.DockIcon -> dockFill
+            else -> resolvedFill.copy(
+                alpha = (resolvedFill.alpha + KansoGlassPhysics.BODY_BOTTOM_ALPHA_BOOST).coerceAtMost(0.98f)
+            )
+        }
+        val resolvedRim = rimOverride ?: when {
+            active -> activeRim
+            role == GlassSurfaceRole.Window ||
+                role == GlassSurfaceRole.Sheet ||
+                role == GlassSurfaceRole.Elevated ||
+                role == GlassSurfaceRole.Dock ||
+                role == GlassSurfaceRole.DockIcon -> rimGlow
+            else -> rimGlow.copy(alpha = 0.48f)
+        }
+        val resolvedBorder = when (role) {
+            GlassSurfaceRole.Window,
+            GlassSurfaceRole.Sheet,
+            GlassSurfaceRole.Dock,
+            GlassSurfaceRole.DockIcon -> KansoGlassPhysics.WindowBorder
+            GlassSurfaceRole.Panel,
+            GlassSurfaceRole.Elevated -> KansoGlassPhysics.PanelBorder
+            GlassSurfaceRole.Control,
+            GlassSurfaceRole.Pill -> KansoGlassPhysics.ControlBorder
+        }
+        val roleHighlightFactor = when (role) {
+            GlassSurfaceRole.Window,
+            GlassSurfaceRole.Dock,
+            GlassSurfaceRole.DockIcon -> 1.0f
+            GlassSurfaceRole.Sheet -> 0.92f
+            GlassSurfaceRole.Elevated -> 1.08f
+            GlassSurfaceRole.Panel -> 0.86f
+            GlassSurfaceRole.Control,
+            GlassSurfaceRole.Pill -> if (active) 0.96f else 0.78f
+        }
+        val roleSheenFactor = when (role) {
+            GlassSurfaceRole.Window,
+            GlassSurfaceRole.Dock,
+            GlassSurfaceRole.DockIcon,
+            GlassSurfaceRole.Elevated -> 0.92f
+            GlassSurfaceRole.Sheet -> 0.75f
+            GlassSurfaceRole.Panel -> 0.68f
+            GlassSurfaceRole.Control,
+            GlassSurfaceRole.Pill -> if (active) 0.78f else 0.58f
+        }
+        return GlassSurfaceSpec(
+            fill = resolvedFill,
+            secondaryFill = resolvedSecondary,
+            rimGlow = resolvedRim,
+            borderWidth = resolvedBorder,
+            highlightStrength = borderHighlightStrength * roleHighlightFactor,
+            innerHighlightAlpha = innerHighlightAlpha * roleSheenFactor,
+            applyRefraction = role == GlassSurfaceRole.Window && blurActive
+        )
+    }
+
     companion object {
         val Default = AdaptiveGlassPalette(
             isLightWallpaper = false,
             blurActive = true,
             panelFill = GlassTokens.GlassFill,
             subtlePillFill = GlassTokens.GlassFillSubtle,
+            controlFill = GlassTokens.GlassFillSubtle,
             elevatedFill = GlassTokens.GlassFillElevated,
             sheetFill = GlassTokens.SheetGlassFill,
             dockFill = GlassTokens.DockGlassFill,
@@ -43,17 +157,21 @@ data class AdaptiveGlassPalette(
             rimGlow = GlassTokens.Accent,
             innerHighlightAlpha = 0.14f,
             spotlightBackdrop = Brush.verticalGradient(
-                0f to Color(0xB8070B10),
-                0.5f to Color(0xC7080D14),
-                1f to Color(0xDA05080D)
+                0f to GlassTokens.ObsidianBackdropBlurDarkTop,
+                0.5f to GlassTokens.ObsidianBackdropBlurDarkMid,
+                1f to GlassTokens.ObsidianBackdropBlurDarkBottom
             ),
             homeScrim = Brush.verticalGradient(
-                0.0f to Color.Black.copy(alpha = 0.38f),
-                0.32f to Color.Black.copy(alpha = 0.04f),
-                0.62f to Color.Black.copy(alpha = 0.08f),
-                0.85f to Color.Black.copy(alpha = 0.48f),
-                1.0f to Color.Black.copy(alpha = 0.56f)
+                0.0f to GlassTokens.CanvasAmoled.copy(alpha = 0.38f),
+                0.32f to GlassTokens.CanvasAmoled.copy(alpha = 0.04f),
+                0.62f to GlassTokens.CanvasAmoled.copy(alpha = 0.08f),
+                0.85f to GlassTokens.CanvasAmoled.copy(alpha = 0.48f),
+                1.0f to GlassTokens.CanvasAmoled.copy(alpha = 0.56f)
             ),
+            modalScrim = GlassTokens.ModalSheetScrim,
+            dialogBackdropScrim = GlassTokens.DialogBackdropScrim,
+            refractionFrost = KansoGlassPhysics.RefractionFrostObsidian,
+            refractionTint = GlassTokens.GlassFill.copy(alpha = 0.18f),
             textShadowAlpha = 0.62f,
             borderHighlightStrength = 1.0f
         )
@@ -68,7 +186,7 @@ fun rememberGlassTextShadow(strengthMultiplier: Float = 1f): Shadow? {
     return remember(alpha) {
         if (alpha > 0.01f) {
             Shadow(
-                color = Color.Black.copy(alpha = alpha),
+                color = GlassTokens.CanvasAmoled.copy(alpha = alpha),
                 offset = Offset(0f, 1.5f),
                 blurRadius = 6f
             )
@@ -77,40 +195,6 @@ fun rememberGlassTextShadow(strengthMultiplier: Float = 1f): Shadow? {
         }
     }
 }
-
-private fun blendWallpaperGlassFill(
-    base: Color,
-    wallpaperTint: Color?,
-    blendFraction: Float,
-    maxLuminance: Float = 0.05f
-): Color {
-    if (wallpaperTint == null) return base
-    val opaqueTint = wallpaperTint.copy(alpha = 1f)
-    val opaqueBase = base.copy(alpha = 1f)
-    val blended = lerp(opaqueBase, opaqueTint, blendFraction.coerceIn(0f, 0.25f))
-    val lum = blended.luminance()
-    val safeRgb = if (lum > maxLuminance && lum > 0f) {
-        val scale = (maxLuminance / lum).coerceIn(0f, 1f)
-        Color(
-            red = blended.red * scale,
-            green = blended.green * scale,
-            blue = blended.blue * scale,
-            alpha = 1f
-        )
-    } else {
-        blended
-    }
-    return safeRgb.copy(alpha = base.alpha)
-}
-
-private fun Color.scaleAlpha(
-    scale: Float,
-    minAlpha: Float = 0.02f,
-    maxAlpha: Float = 0.94f
-): Color = copy(alpha = (alpha * scale).coerceIn(minAlpha, maxAlpha))
-
-private fun lerpFloat(start: Float, stop: Float, fraction: Float): Float =
-    start + (stop - start) * fraction.coerceIn(0f, 1f)
 
 @Composable
 fun rememberAdaptiveGlassPalette(
@@ -126,215 +210,17 @@ fun rememberAdaptiveGlassPalette(
     val blurActive = effectiveTheme != GlassThemeMode.AMOLED && glassBlurEnabled && snapshot.crossWindowBlurEnabled
     val clampedScrim = scrimStrength.coerceIn(0f, 0.95f)
     val clampedTransparency = glassTransparency.coerceIn(0f, 1f)
-    val fillAlphaScale = if (clampedTransparency >= 0.65f) {
-        val t = ((clampedTransparency - 0.65f) / 0.35f).coerceIn(0f, 1f)
-        lerpFloat(1.0f, 0.08f, t)
-    } else {
-        val t = ((0.65f - clampedTransparency) / 0.65f).coerceIn(0f, 1f)
-        lerpFloat(1.0f, 2.25f, t)
-    }
-    val sheetAlphaScale = lerpFloat(0.68f, 1.25f, (1f - clampedTransparency).coerceIn(0f, 1f))
     val primaryArgb = snapshot.wallpaperPrimaryArgb
     val secondaryArgb = snapshot.wallpaperSecondaryArgb
 
     return remember(effectiveTheme, lightWallpaper, blurActive, clampedScrim, clampedTransparency, primaryArgb, secondaryArgb) {
-        val primaryTint = primaryArgb?.let { Color(it).copy(alpha = 1f) }
-        val secondaryTint = secondaryArgb?.let { Color(it).copy(alpha = 1f) }
-        val combinedTint = when {
-            primaryTint != null && secondaryTint != null -> lerp(primaryTint, secondaryTint, 0.25f)
-            primaryTint != null -> primaryTint
-            else -> secondaryTint
-        }
-
-        if (effectiveTheme == GlassThemeMode.AMOLED) {
-            val amoledRimGlow = if (combinedTint != null) {
-                lerp(GlassTokens.Accent, combinedTint, 0.14f).copy(alpha = 0.80f)
-            } else {
-                GlassTokens.Accent.copy(alpha = 0.80f)
-            }
-            AdaptiveGlassPalette(
-                isLightWallpaper = false,
-                blurActive = false,
-                panelFill = Color(0xFF0C1118),
-                subtlePillFill = Color(0xFF0E141C),
-                elevatedFill = Color(0xFF131B26),
-                sheetFill = Color(0xFF0B1017),
-                dockFill = Color(0xFF0A0F15),
-                menuBarFill = Color(0xFF090D13),
-                rimGlow = amoledRimGlow,
-                innerHighlightAlpha = 0.06f,
-                spotlightBackdrop = Brush.verticalGradient(
-                    0f to Color.Black,
-                    1f to Color.Black
-                ),
-                homeScrim = Brush.verticalGradient(
-                    0f to Color.Black,
-                    1f to Color.Black
-                ),
-                textShadowAlpha = 0f,
-                borderHighlightStrength = 0.85f
-            )
-        } else if (effectiveTheme == GlassThemeMode.LIQUID) {
-            val lightBoost = if (lightWallpaper) 0.14f else 0f
-            val chromaStrength = if (blurActive) 0.16f else 0.12f
-
-            val basePanelFill = if (lightWallpaper) Color(0x88101824) else GlassTokens.LiquidPanelFill
-            val baseSubtleFill = if (lightWallpaper) Color(0x4E162231) else GlassTokens.LiquidPillFill
-            val baseElevatedFill = if (lightWallpaper) Color(0x9E14202F) else GlassTokens.LiquidElevatedFill
-            val baseSheetFill = if (lightWallpaper) Color(0xC60D1622) else GlassTokens.LiquidSheetFill
-            val baseDockFill = if (lightWallpaper) Color(0x5E0E1824) else GlassTokens.LiquidDockFill
-            val baseMenuBarFill = if (lightWallpaper) Color(0x520D1622) else GlassTokens.LiquidMenuBarFill
-
-            val panelFill = blendWallpaperGlassFill(basePanelFill, combinedTint, chromaStrength)
-                .scaleAlpha(fillAlphaScale, minAlpha = 0.03f, maxAlpha = 0.92f)
-            val subtleFill = blendWallpaperGlassFill(baseSubtleFill, combinedTint, chromaStrength * 0.9f)
-                .scaleAlpha(fillAlphaScale, minAlpha = 0.02f, maxAlpha = 0.88f)
-            val elevatedFill = blendWallpaperGlassFill(baseElevatedFill, combinedTint, chromaStrength)
-                .scaleAlpha(fillAlphaScale, minAlpha = 0.06f, maxAlpha = 0.94f)
-            val sheetFill = blendWallpaperGlassFill(baseSheetFill, combinedTint, chromaStrength * 0.8f)
-                .scaleAlpha(sheetAlphaScale, minAlpha = 0.56f, maxAlpha = 0.95f)
-            val dockFill = blendWallpaperGlassFill(baseDockFill, combinedTint, chromaStrength)
-                .scaleAlpha(fillAlphaScale, minAlpha = 0.02f, maxAlpha = 0.92f)
-            val menuBarFill = blendWallpaperGlassFill(baseMenuBarFill, combinedTint, chromaStrength * 0.95f)
-                .scaleAlpha(fillAlphaScale, minAlpha = 0.02f, maxAlpha = 0.90f)
-            val rimGlow = if (combinedTint != null) {
-                lerp(GlassTokens.Accent, combinedTint, 0.28f)
-            } else {
-                GlassTokens.Accent
-            }
-
-            // Light transparent frosted veil so the live wallpaper shines right behind Finder & Spotlight
-            val topVeilAlpha = ((0.06f + (clampedScrim * 0.30f)) + lightBoost * 0.35f).coerceIn(0.05f, 0.52f)
-            val midVeilAlpha = (topVeilAlpha + 0.06f).coerceIn(0.08f, 0.58f)
-            val bottomVeilAlpha = (topVeilAlpha + 0.12f).coerceIn(0.10f, 0.64f)
-            val backdrop = Brush.verticalGradient(
-                0f to Color(0xFF060B12).copy(alpha = topVeilAlpha),
-                0.5f to Color(0xFF070D15).copy(alpha = midVeilAlpha),
-                1f to Color(0xFF05080E).copy(alpha = bottomVeilAlpha)
-            )
-
-            // Keep bottom area crisp & transparent so bright wallpaper shines right below the Dock arch
-            val homeScrim = Brush.verticalGradient(
-                0.0f to Color.Black.copy(alpha = (clampedScrim * 0.24f + lightBoost * 0.35f).coerceAtMost(0.34f)),
-                0.22f to Color.Transparent,
-                0.84f to Color.Transparent,
-                0.95f to Color.Black.copy(alpha = (clampedScrim * 0.14f + lightBoost * 0.2f).coerceAtMost(0.18f)),
-                1.0f to Color.Black.copy(alpha = (clampedScrim * 0.20f + lightBoost * 0.2f).coerceAtMost(0.24f))
-            )
-
-            AdaptiveGlassPalette(
-                isLightWallpaper = lightWallpaper,
-                blurActive = blurActive,
-                panelFill = panelFill,
-                subtlePillFill = subtleFill,
-                elevatedFill = elevatedFill,
-                sheetFill = sheetFill,
-                dockFill = dockFill,
-                menuBarFill = menuBarFill,
-                rimGlow = rimGlow,
-                innerHighlightAlpha = if (lightWallpaper) 0.24f else 0.20f,
-                spotlightBackdrop = backdrop,
-                homeScrim = homeScrim,
-                textShadowAlpha = if (lightWallpaper) 0.88f else 0.78f,
-                borderHighlightStrength = if (lightWallpaper) 1.32f else 1.22f
-            )
-        } else {
-            val lightBoost = if (lightWallpaper) 0.16f else 0f
-            val effectiveScrim = (clampedScrim + if (clampedScrim > 0.02f) lightBoost else 0f).coerceIn(0f, 0.96f)
-            val chromaStrength = if (blurActive) 0.11f else 0.08f
-
-            val basePanelFill = when {
-                !blurActive -> GlassTokens.GlassFillFallback
-                lightWallpaper -> Color(0xB80E1621)
-                else -> GlassTokens.GlassFill
-            }
-            val baseSubtleFill = when {
-                !blurActive -> GlassTokens.GlassFillSubtleFallback
-                lightWallpaper -> Color(0xA60B121B)
-                else -> GlassTokens.GlassFillSubtle
-            }
-            val baseElevatedFill = when {
-                !blurActive -> GlassTokens.GlassFillElevatedFallback
-                lightWallpaper -> Color(0xD4141E2B)
-                else -> GlassTokens.GlassFillElevated
-            }
-            val baseSheetFill = if (!blurActive) {
-                GlassTokens.SheetGlassFillFallback
-            } else {
-                GlassTokens.SheetGlassFill
-            }
-            val baseDockFill = when {
-                !blurActive -> GlassTokens.DockGlassFillFallback
-                lightWallpaper -> Color(0xBE0E1621)
-                else -> GlassTokens.DockGlassFill
-            }
-            val baseMenuBarFill = when {
-                !blurActive -> GlassTokens.MenuBarGlassFillFallback
-                lightWallpaper -> Color(0xAE0D1520)
-                else -> GlassTokens.MenuBarGlassFill
-            }
-
-            val panelFill = blendWallpaperGlassFill(basePanelFill, combinedTint, chromaStrength)
-                .scaleAlpha(fillAlphaScale, minAlpha = 0.05f, maxAlpha = 0.94f)
-            val subtleFill = blendWallpaperGlassFill(baseSubtleFill, combinedTint, chromaStrength * 0.85f)
-                .scaleAlpha(fillAlphaScale, minAlpha = 0.04f, maxAlpha = 0.90f)
-            val elevatedFill = blendWallpaperGlassFill(baseElevatedFill, combinedTint, chromaStrength)
-                .scaleAlpha(fillAlphaScale, minAlpha = 0.08f, maxAlpha = 0.95f)
-            val sheetFill = blendWallpaperGlassFill(baseSheetFill, combinedTint, chromaStrength * 0.75f)
-                .scaleAlpha(sheetAlphaScale, minAlpha = 0.65f, maxAlpha = 0.96f)
-            val dockFill = blendWallpaperGlassFill(baseDockFill, combinedTint, chromaStrength)
-                .scaleAlpha(fillAlphaScale, minAlpha = 0.04f, maxAlpha = 0.94f)
-            val menuBarFill = blendWallpaperGlassFill(baseMenuBarFill, combinedTint, chromaStrength * 0.9f)
-                .scaleAlpha(fillAlphaScale, minAlpha = 0.04f, maxAlpha = 0.92f)
-            val rimGlow = if (combinedTint != null) {
-                lerp(GlassTokens.Accent, combinedTint, 0.22f)
-            } else {
-                GlassTokens.Accent
-            }
-
-            val backdrop = if (blurActive) {
-                Brush.verticalGradient(
-                    0f to Color(if (lightWallpaper) 0xCC070B10 else 0xB4070B10),
-                    0.5f to Color(if (lightWallpaper) 0xD8080D14 else 0xC4080D14),
-                    1f to Color(if (lightWallpaper) 0xE605080D else 0xD805080D)
-                )
-            } else {
-                Brush.verticalGradient(
-                    0f to Color(0xE0070B10),
-                    0.5f to Color(0xEB070B10),
-                    1f to Color(0xF205080D)
-                )
-            }
-
-            val homeScrim = Brush.verticalGradient(
-                0.0f to Color.Black.copy(alpha = effectiveScrim * 0.68f),
-                0.30f to Color.Black.copy(alpha = if (lightWallpaper) 0.16f else 0.04f),
-                0.60f to Color.Black.copy(alpha = if (lightWallpaper) 0.18f else 0.08f),
-                0.84f to Color.Black.copy(alpha = effectiveScrim * 0.82f),
-                1.0f to Color.Black.copy(alpha = (effectiveScrim * 0.92f).coerceAtMost(0.92f))
-            )
-
-            AdaptiveGlassPalette(
-                isLightWallpaper = lightWallpaper,
-                blurActive = blurActive,
-                panelFill = panelFill,
-                subtlePillFill = subtleFill,
-                elevatedFill = elevatedFill,
-                sheetFill = sheetFill,
-                dockFill = dockFill,
-                menuBarFill = menuBarFill,
-                rimGlow = rimGlow,
-                innerHighlightAlpha = when {
-                    !blurActive -> 0.10f
-                    lightWallpaper -> 0.16f
-                    else -> 0.14f
-                },
-                spotlightBackdrop = backdrop,
-                homeScrim = homeScrim,
-                textShadowAlpha = if (lightWallpaper) 0.78f else 0.62f,
-                borderHighlightStrength = if (lightWallpaper) 1.15f else 1.0f
-            )
-        }
+        resolveAdaptiveGlassPalette(
+            snapshot = snapshot,
+            amoledPureBlack = amoledPureBlack,
+            glassBlurEnabled = glassBlurEnabled,
+            scrimStrength = scrimStrength,
+            glassTheme = glassTheme,
+            glassTransparency = glassTransparency
+        )
     }
 }
-

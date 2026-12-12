@@ -6,6 +6,7 @@ import com.algospider.kansolauncher.domain.AppShortcutSummary
 import com.algospider.kansolauncher.domain.AppSortMode
 import com.algospider.kansolauncher.domain.CommandMatcher
 import com.algospider.kansolauncher.domain.GlassThemeMode
+import com.algospider.kansolauncher.domain.IconStyleMode
 import com.algospider.kansolauncher.domain.LauncherPrefs
 import com.algospider.kansolauncher.domain.ProfileType
 import com.algospider.kansolauncher.domain.QuickCommandId
@@ -13,6 +14,11 @@ import com.algospider.kansolauncher.domain.SearchEngine
 import com.algospider.kansolauncher.domain.SpotlightEvaluator
 import com.algospider.kansolauncher.domain.SystemSnapshot
 import com.algospider.kansolauncher.ui.state.LauncherOverlay
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
+import com.algospider.kansolauncher.ui.theme.GlassTokens
+import com.algospider.kansolauncher.ui.theme.KansoGlassPhysics
+import com.algospider.kansolauncher.ui.theme.KansoRadii
+import com.algospider.kansolauncher.ui.theme.resolveAdaptiveGlassPalette
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -198,5 +204,48 @@ class ThemeAndShortcutsEdgeTest {
             assertEquals(LauncherOverlay.None, store.uiState.value.overlay)
             assertTrue(prefs.prefs.value.hasCompletedSetup)
         }
+    }
+
+    @Test
+    fun unified_theme_surface_roles_stay_consistent_and_legible_across_modes() {
+        val snap = SystemSnapshot(crossWindowBlurEnabled = true, wallpaperSupportsDarkText = true)
+        val liquidClear = resolveAdaptiveGlassPalette(
+            snapshot = snap,
+            amoledPureBlack = false,
+            glassBlurEnabled = true,
+            scrimStrength = 0.62f,
+            glassTheme = GlassThemeMode.LIQUID,
+            glassTransparency = 1.0f
+        )
+        val windowSpec = liquidClear.surfaceSpec(GlassSurfaceRole.Window)
+        val panelSpec = liquidClear.surfaceSpec(GlassSurfaceRole.Panel)
+        val controlSpec = liquidClear.surfaceSpec(GlassSurfaceRole.Control)
+        val sheetSpec = liquidClear.surfaceSpec(GlassSurfaceRole.Sheet)
+        val activeControlSpec = liquidClear.surfaceSpec(GlassSurfaceRole.Control, active = true)
+
+        assertTrue(windowSpec.applyRefraction)
+        assertTrue(controlSpec.fill.alpha >= 0.18f)
+        assertTrue(panelSpec.fill.alpha >= 0.10f)
+        assertTrue(sheetSpec.fill.alpha >= 0.45f)
+        assertEquals(GlassTokens.Accent, activeControlSpec.rimGlow)
+        assertEquals(KansoRadii.Window, GlassSurfaceRole.Window.defaultCornerRadius)
+        assertEquals(KansoGlassPhysics.WindowBorder, windowSpec.borderWidth)
+
+        val amoled = resolveAdaptiveGlassPalette(
+            snapshot = snap,
+            amoledPureBlack = true,
+            glassBlurEnabled = true,
+            scrimStrength = 0.62f,
+            glassTheme = GlassThemeMode.LIQUID,
+            glassTransparency = 1.0f
+        )
+        assertFalse(amoled.blurActive)
+        assertFalse(amoled.surfaceSpec(GlassSurfaceRole.Window).applyRefraction)
+        assertEquals(0f, amoled.textShadowAlpha, 0.0001f)
+
+        // Legacy monochrome boolean seamlessly migrates to Clear Liquid Glass icon style
+        assertEquals(IconStyleMode.ORIGINAL, LauncherPrefs().effectiveIconStyle)
+        assertEquals(IconStyleMode.CLEAR, LauncherPrefs(monochromeIcons = true).effectiveIconStyle)
+        assertEquals(IconStyleMode.TINTED, LauncherPrefs(iconStyle = IconStyleMode.TINTED).effectiveIconStyle)
     }
 }

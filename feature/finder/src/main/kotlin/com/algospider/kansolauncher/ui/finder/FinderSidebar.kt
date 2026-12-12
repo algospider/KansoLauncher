@@ -63,10 +63,11 @@ import com.algospider.kansolauncher.domain.FileSortMode
 import com.algospider.kansolauncher.domain.FinderBreadcrumb
 import com.algospider.kansolauncher.domain.FinderLocation
 import com.algospider.kansolauncher.ui.theme.BindScrollStateBoundaryHaptics
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 import java.util.Date
 
 @Composable
@@ -227,7 +228,6 @@ private fun LocationPill(
     accented: Boolean,
     onClick: () -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
     val tint = when {
         selected -> GlassTokens.Accent
@@ -236,13 +236,9 @@ private fun LocationPill(
     }
     Row(
         modifier = Modifier
-            .liquidGlass(
-                cornerRadius = 99.dp,
-                fill = if (selected) GlassTokens.AccentSubtle else palette.subtlePillFill,
-                rimGlow = if (selected) GlassTokens.Accent else palette.rimGlow.copy(alpha = 0.45f),
-                borderWidth = 0.75.dp,
-                highlightStrength = palette.borderHighlightStrength * 0.75f,
-                innerHighlightAlpha = palette.innerHighlightAlpha * 0.55f
+            .kansoGlass(
+                role = GlassSurfaceRole.Pill,
+                active = selected
             )
             .clickable(role = Role.Tab) {
                 haptics.tap()
@@ -336,14 +332,7 @@ internal fun FinderFilterAndSortRow(
             modifier = Modifier
                 .weight(1f)
                 .height(38.dp)
-                .liquidGlass(
-                    cornerRadius = 12.dp,
-                    fill = palette.subtlePillFill,
-                    rimGlow = palette.rimGlow.copy(alpha = 0.45f),
-                    borderWidth = 0.8.dp,
-                    highlightStrength = palette.borderHighlightStrength * 0.8f,
-                    innerHighlightAlpha = palette.innerHighlightAlpha * 0.6f
-                )
+                .kansoGlass(role = GlassSurfaceRole.Control)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -366,7 +355,7 @@ internal fun FinderFilterAndSortRow(
                 if (query.isEmpty()) {
                     Text(
                         text = "Filter $folderTitle…",
-                        color = GlassTokens.TextMuted,
+                        color = GlassTokens.TextPlaceholder,
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -411,14 +400,7 @@ internal fun FinderFilterAndSortRow(
         Row(
             modifier = Modifier
                 .height(38.dp)
-                .liquidGlass(
-                    cornerRadius = 12.dp,
-                    fill = palette.subtlePillFill,
-                    rimGlow = palette.rimGlow.copy(alpha = 0.42f),
-                    borderWidth = 0.8.dp,
-                    highlightStrength = palette.borderHighlightStrength * 0.75f,
-                    innerHighlightAlpha = palette.innerHighlightAlpha * 0.55f
-                )
+                .kansoGlass(role = GlassSurfaceRole.Control)
                 .padding(horizontal = 3.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

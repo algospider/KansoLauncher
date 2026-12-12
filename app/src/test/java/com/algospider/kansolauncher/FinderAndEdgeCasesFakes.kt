@@ -12,6 +12,7 @@ import com.algospider.kansolauncher.domain.FileMutationResult
 import com.algospider.kansolauncher.domain.FileSortMode
 import com.algospider.kansolauncher.domain.FinderListing
 import com.algospider.kansolauncher.domain.FinderLocation
+import com.algospider.kansolauncher.domain.FinderPreview
 import com.algospider.kansolauncher.domain.LaunchBounds
 import com.algospider.kansolauncher.domain.LaunchResult
 import com.algospider.kansolauncher.domain.LauncherPrefs
@@ -176,6 +177,9 @@ internal class FakeAppFileGateway : FileGateway {
     }
 
     override fun openSystemFiles(path: String?): Boolean = true
+
+    override suspend fun loadFilePreview(item: FileItem): FinderPreview =
+        FinderPreview.Text(path = item.path, content = "hello kanso", truncated = false, lineCount = 1)
 }
 
 internal fun withAppStore(

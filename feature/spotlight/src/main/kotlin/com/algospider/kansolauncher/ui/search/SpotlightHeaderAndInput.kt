@@ -49,13 +49,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.algospider.kansolauncher.ui.components.WindowCloseButton
 import com.algospider.kansolauncher.ui.components.rememberPressScale
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
-import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.KansoRadii
 import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.formationModeSwap
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 
 @Composable
 internal fun SpotlightWindowHeader(
@@ -63,7 +64,6 @@ internal fun SpotlightWindowHeader(
     onOpenSettings: () -> Unit,
     onClose: () -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
     val reducedMotion = LocalReducedMotion.current
     val animSpeed = LocalAnimationSpeed.current
@@ -126,13 +126,9 @@ internal fun SpotlightWindowHeader(
                         scaleX = settingsScale
                         scaleY = settingsScale
                     }
-                    .liquidGlass(
-                        cornerRadius = 10.dp,
-                        fill = palette.subtlePillFill,
-                        rimGlow = palette.rimGlow.copy(alpha = 0.45f),
-                        borderWidth = 0.75.dp,
-                        highlightStrength = palette.borderHighlightStrength * 0.8f,
-                        innerHighlightAlpha = palette.innerHighlightAlpha * 0.6f
+                    .kansoGlass(
+                        role = GlassSurfaceRole.Control,
+                        cornerRadius = KansoRadii.Pill
                     )
                     .clickable(
                         interactionSource = settingsInteraction,
@@ -171,7 +167,6 @@ internal fun SpotlightInputBar(
     onFocusInput: () -> Unit,
     onSubmit: () -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
     var fieldValue by remember {
         mutableStateOf(TextFieldValue(text = query, selection = TextRange(query.length)))
@@ -186,13 +181,9 @@ internal fun SpotlightInputBar(
             .padding(horizontal = 14.dp)
             .padding(bottom = 10.dp)
             .height(44.dp)
-            .liquidGlass(
-                cornerRadius = 14.dp,
-                fill = palette.subtlePillFill,
-                rimGlow = palette.rimGlow.copy(alpha = 0.5f),
-                borderWidth = 0.85.dp,
-                highlightStrength = palette.borderHighlightStrength * 0.85f,
-                innerHighlightAlpha = palette.innerHighlightAlpha * 0.65f
+            .kansoGlass(
+                role = GlassSurfaceRole.Control,
+                cornerRadius = KansoRadii.Input
             )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -217,7 +208,7 @@ internal fun SpotlightInputBar(
             if (query.isEmpty()) {
                 Text(
                     text = "Search apps, math, units, or >cmd",
-                    color = GlassTokens.TextMuted,
+                    color = GlassTokens.TextPlaceholder,
                     fontSize = 13.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -269,13 +260,9 @@ internal fun SpotlightInputBar(
             Box(
                 modifier = Modifier
                     .testTag("spotlight_cmd_chip")
-                    .liquidGlass(
-                        cornerRadius = 8.dp,
-                        fill = palette.subtlePillFill,
-                        rimGlow = palette.rimGlow.copy(alpha = 0.45f),
-                        borderWidth = 0.75.dp,
-                        highlightStrength = palette.borderHighlightStrength * 0.7f,
-                        innerHighlightAlpha = palette.innerHighlightAlpha * 0.55f
+                    .kansoGlass(
+                        role = GlassSurfaceRole.Pill,
+                        cornerRadius = KansoRadii.Micro
                     )
                     .clickable(role = Role.Button) {
                         haptics.tap()

@@ -11,25 +11,22 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.background
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.algospider.kansolauncher.domain.IconStyleMode
 import com.algospider.kansolauncher.system.SystemBridge
-import com.algospider.kansolauncher.ui.components.LocalAppIconResolver
+import com.algospider.kansolauncher.ui.components.LocalAppIconAppearanceKey
 import com.algospider.kansolauncher.ui.state.LauncherViewModel
 import com.algospider.kansolauncher.ui.theme.GlassTokens
-import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
-import com.algospider.kansolauncher.ui.theme.rememberKansoHaptics
+import com.algospider.kansolauncher.ui.theme.KansoTheme
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
-import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
-import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.isReducedMotionEnabled
-import com.algospider.kansolauncher.ui.theme.rememberAdaptiveGlassPalette
 
 class MainActivity : ComponentActivity() {
 
@@ -89,33 +86,32 @@ class MainActivity : ComponentActivity() {
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val reducedMotion = reducedMotionState.value
-            val palette = rememberAdaptiveGlassPalette(
+            KansoTheme(
+                prefs = uiState.prefs,
                 snapshot = uiState.systemSnapshot,
-                amoledPureBlack = uiState.prefs.amoledPureBlack,
-                glassBlurEnabled = uiState.prefs.glassBlurEnabled,
-                scrimStrength = uiState.prefs.scrimStrength,
-                glassTheme = uiState.prefs.glassTheme,
-                glassTransparency = uiState.prefs.glassTransparency
-            )
-
-            val haptics = rememberKansoHaptics(enabled = uiState.prefs.hapticsEnabled)
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    background = GlassTokens.CanvasObsidian,
-                    surface = GlassTokens.CanvasObsidian,
-                    surfaceContainerHigh = GlassTokens.GlassFillElevated,
-                    primary = GlassTokens.Accent,
-                    onPrimary = GlassTokens.AccentOnFill,
-                    onSurface = GlassTokens.TextPrimary,
-                    onSurfaceVariant = GlassTokens.TextSecondary
-                )
+                reducedMotion = reducedMotion,
+                iconResolver = kansoApp.iconResolver
             ) {
+                val palette = LocalAdaptiveGlassPalette.current
+                val effectiveStyle = uiState.prefs.effectiveIconStyle
+                val iconTint = remember(palette.rimGlow, effectiveStyle) {
+                    when (effectiveStyle) {
+                        IconStyleMode.CLEAR -> GlassTokens.IconGlyphClear.toArgb()
+                        IconStyleMode.TINTED -> lerp(palette.rimGlow, GlassTokens.IconGlyphClear, 0.30f).toArgb()
+                        IconStyleMode.ORIGINAL -> GlassTokens.IconGlyphClear.toArgb()
+                    }
+                }
+                val appearanceKey = remember(uiState.prefs.iconPackPackage, effectiveStyle, iconTint) {
+                    kansoApp.iconCache.configureAppearance(
+                        iconPackPackage = uiState.prefs.iconPackPackage,
+                        monochromeIcons = uiState.prefs.monochromeIcons,
+                        iconStyle = effectiveStyle,
+                        tintArgb = iconTint
+                    )
+                    kansoApp.iconCache.appearanceSignature
+                }
                 CompositionLocalProvider(
-                    LocalReducedMotion provides reducedMotion,
-                    LocalAnimationSpeed provides uiState.prefs.animationSpeed,
-                    LocalAdaptiveGlassPalette provides palette,
-                    LocalKansoHaptics provides haptics,
-                    LocalAppIconResolver provides kansoApp.iconResolver
+                    LocalAppIconAppearanceKey provides appearanceKey
                 ) {
                     KansoHost(
                         activity = this,

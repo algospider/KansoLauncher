@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
@@ -62,22 +60,24 @@ import com.algospider.kansolauncher.domain.AppEntry
 import com.algospider.kansolauncher.domain.AppShortcutSummary
 import com.algospider.kansolauncher.domain.LaunchBounds
 import com.algospider.kansolauncher.domain.LauncherPrefs
+import com.algospider.kansolauncher.domain.NotificationSummary
 import com.algospider.kansolauncher.domain.ProfileType
 import com.algospider.kansolauncher.ui.components.AppIconBadge
 import com.algospider.kansolauncher.ui.components.AppIconResolver
 import com.algospider.kansolauncher.ui.components.GlassHairline
 import com.algospider.kansolauncher.ui.components.ProfileTag
+import com.algospider.kansolauncher.ui.components.KansoModalSheet
 import com.algospider.kansolauncher.ui.components.SheetActionRow
-import com.algospider.kansolauncher.ui.components.SheetLiquidDragHandle
 import com.algospider.kansolauncher.ui.state.LauncherOverlay
 import com.algospider.kansolauncher.ui.theme.BindScrollStateBoundaryHaptics
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.MotionTokens
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
@@ -96,7 +96,10 @@ fun AppActionsSheet(
     onAppInfo: (AppEntry) -> Unit,
     onHideApp: (AppEntry) -> Unit,
     onUninstall: (AppEntry) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    activeNotification: NotificationSummary? = null,
+    onOpenApp: () -> Unit = {},
+    onClearNotification: () -> Unit = {}
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val reducedMotion = LocalReducedMotion.current
@@ -110,12 +113,7 @@ fun AppActionsSheet(
     var showFolderPicker by remember { mutableStateOf(false) }
     var showCreateFolderDialog by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = palette.sheetFill,
-        scrimColor = Color.Black.copy(alpha = 0.56f),
-        dragHandle = { SheetLiquidDragHandle(palette.rimGlow) }
-    ) {
+    KansoModalSheet(onDismissRequest = onDismiss) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -149,14 +147,7 @@ fun AppActionsSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .liquidGlass(
-                            cornerRadius = 16.dp,
-                            fill = palette.subtlePillFill,
-                            rimGlow = palette.rimGlow,
-                            borderWidth = 0.75.dp,
-                            highlightStrength = palette.borderHighlightStrength * 0.75f,
-                            innerHighlightAlpha = palette.innerHighlightAlpha * 0.8f
-                        )
+                        .kansoGlass(role = GlassSurfaceRole.Panel)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -195,6 +186,14 @@ fun AppActionsSheet(
                 }
 
                 Spacer(Modifier.height(10.dp))
+
+                if (activeNotification != null) {
+                    AppNotificationPeekCard(
+                        notification = activeNotification,
+                        onOpenApp = onOpenApp,
+                        onClearNotification = onClearNotification
+                    )
+                }
 
                 when {
                     overlay.isLoadingShortcuts -> {

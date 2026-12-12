@@ -1,7 +1,9 @@
 package com.algospider.kansolauncher.data
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.os.Build
@@ -12,11 +14,14 @@ import android.os.UserHandle
 import android.os.UserManager
 import android.provider.MediaStore
 import android.provider.Settings
+import android.view.View
 import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.algospider.kansolauncher.domain.AppEntry
 import com.algospider.kansolauncher.domain.AppShortcutSummary
 import com.algospider.kansolauncher.domain.CatalogGateway
+import com.algospider.kansolauncher.domain.IconPackInfo
 import com.algospider.kansolauncher.domain.LaunchBounds
 import com.algospider.kansolauncher.domain.LaunchResult
 import com.algospider.kansolauncher.domain.ProfileType
@@ -106,9 +111,27 @@ class LauncherCatalogRepository(
         }
     }
 
+    private val profileReceiverRegistered = AtomicBoolean(false)
+
+    private val profileReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            val action = intent?.action ?: return
+            if (action == Intent.ACTION_PROFILE_AVAILABLE || action == Intent.ACTION_PROFILE_UNAVAILABLE) {
+                scheduleRefresh()
+            }
+        }
+    }
+
+    fun attachHostViewProvider(provider: () -> View?) {
+        launchActions.hostRootViewProvider = provider
+    }
+
+    fun resolveProfileId(userHandle: UserHandle): Int =
+        ProfileIdResolver.computeProfileId(userHandle, Process.myUserHandle(), userManager)
+
     fun startObserving() {
-        val la = launcherApps ?: return
-        if (observing.compareAndSet(false, true)) {
+        val la = launcherApps
+        if (la != null && observing.compareAndSet(false, true)) {
             try {
                 la.registerCallback(launcherCallback, Handler(Looper.getMainLooper()))
             } catch (_: SecurityException) {
@@ -117,17 +140,31 @@ class LauncherCatalogRepository(
                 observing.set(false)
             }
         }
+        if (profileReceiverRegistered.compareAndSet(false, true)) {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_PROFILE_AVAILABLE)
+                addAction(Intent.ACTION_PROFILE_UNAVAILABLE)
+            }
+            runCatching {
+                ContextCompat.registerReceiver(appContext, profileReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
+            }.onFailure {
+                profileReceiverRegistered.set(false)
+            }
+        }
     }
 
     fun stopObserving() {
-        val la = launcherApps ?: return
-        if (observing.compareAndSet(true, false)) {
+        val la = launcherApps
+        if (la != null && observing.compareAndSet(true, false)) {
             debounceRefreshJob.getAndSet(null)?.cancel()
             try {
                 la.unregisterCallback(launcherCallback)
             } catch (_: IllegalArgumentException) {
             } catch (_: IllegalStateException) {
             }
+        }
+        if (profileReceiverRegistered.compareAndSet(true, false)) {
+            runCatching { appContext.unregisterReceiver(profileReceiver) }
         }
     }
 
@@ -158,9 +195,13 @@ class LauncherCatalogRepository(
                     }
 
                     for (userHandle in profiles) {
-                        val profileId = computeProfileId(userHandle, myUser)
+                        val profileId = ProfileIdResolver.computeProfileId(userHandle, myUser, userManager)
                         profileMap[profileId] = userHandle
                         val profileType = resolveProfileType(userHandle, myUser)
+                        // Never expose locked Android 15+ Private Space apps when quiet mode is enabled
+                        if (profileType == ProfileType.PRIVATE && userManager?.isQuietModeEnabled(userHandle) == true) {
+                            continue
+                        }
 
                         val activities = try {
                             la.getActivityList(null, userHandle)
@@ -245,6 +286,9 @@ class LauncherCatalogRepository(
         }
     }
 
+    override suspend fun loadInstalledIconPacks(): List<IconPackInfo> =
+        withContext(ioDispatcher) { IconPackLoader.discoverInstalledIconPacks(packageManager) }
+
     override suspend fun loadShortcutsForApp(entry: AppEntry): List<AppShortcutSummary> =
         launchActions.loadShortcutsForApp(entry)
 
@@ -323,17 +367,6 @@ class LauncherCatalogRepository(
             it.profileId == 0 && it.packageName == packageName
         } ?: availableApps.firstOrNull {
             it.packageName == packageName
-        }
-    }
-
-    private fun computeProfileId(userHandle: UserHandle, myUser: UserHandle): Int {
-        if (userHandle == myUser) return 0
-        val serial = userManager?.getSerialNumberForUser(userHandle)
-        return if (serial != null && serial > 0L) {
-            serial.toInt()
-        } else {
-            val h = userHandle.hashCode()
-            if (h == 0) 1 else h
         }
     }
 

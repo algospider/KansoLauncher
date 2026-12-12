@@ -18,9 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,14 +45,16 @@ import com.algospider.kansolauncher.domain.FileSortMode
 import com.algospider.kansolauncher.domain.FinderViewMode
 import com.algospider.kansolauncher.ui.components.GlassHairline
 import com.algospider.kansolauncher.ui.components.GlassVerticalHairline
+import com.algospider.kansolauncher.ui.components.KansoAlertDialog
+import com.algospider.kansolauncher.ui.components.kansoOutlinedTextFieldColors
 import com.algospider.kansolauncher.ui.state.LauncherUiState
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
-import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.MotionTokens
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 
 @Composable
 fun FinderScreen(
@@ -74,7 +74,6 @@ fun FinderScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     val reducedMotion = LocalReducedMotion.current
     val animSpeed = LocalAnimationSpeed.current
     val focusManager = LocalFocusManager.current
@@ -140,14 +139,7 @@ fun FinderScreen(
                             )
                         }
                     )
-                    .liquidGlass(
-                        cornerRadius = 26.dp,
-                        fill = palette.panelFill,
-                        rimGlow = palette.rimGlow,
-                        borderWidth = 1.dp,
-                        highlightStrength = palette.borderHighlightStrength,
-                        innerHighlightAlpha = palette.innerHighlightAlpha
-                    )
+                    .kansoGlass(role = GlassSurfaceRole.Window)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -282,11 +274,8 @@ fun FinderScreen(
     }
 
     if (showNewFolderDialog) {
-        AlertDialog(
+        KansoAlertDialog(
             onDismissRequest = { showNewFolderDialog = false },
-            containerColor = palette.sheetFill,
-            titleContentColor = GlassTokens.TextPrimary,
-            textContentColor = GlassTokens.TextSecondary,
             title = { Text("New Folder") },
             text = {
                 OutlinedTextField(
@@ -294,14 +283,7 @@ fun FinderScreen(
                     onValueChange = { newFolderName = it },
                     singleLine = true,
                     label = { Text("Folder name") },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = GlassTokens.Accent,
-                        unfocusedBorderColor = GlassTokens.SpecularTopLeft,
-                        focusedLabelColor = GlassTokens.Accent,
-                        unfocusedLabelColor = GlassTokens.TextSecondary,
-                        focusedTextColor = GlassTokens.TextPrimary,
-                        unfocusedTextColor = GlassTokens.TextPrimary
-                    ),
+                    colors = kansoOutlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             },

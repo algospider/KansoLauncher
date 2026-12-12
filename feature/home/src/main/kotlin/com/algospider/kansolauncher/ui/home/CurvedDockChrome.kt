@@ -54,9 +54,11 @@ import com.algospider.kansolauncher.ui.components.FinderDockIcon
 import com.algospider.kansolauncher.ui.components.GlassVerticalHairline
 import com.algospider.kansolauncher.ui.components.LiquidGlassDockIcon
 import com.algospider.kansolauncher.ui.components.SpotlightDockIcon
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
+import com.algospider.kansolauncher.ui.theme.KansoRadii
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 import com.algospider.kansolauncher.ui.theme.rememberGlassTextShadow
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.BoxScope
@@ -135,7 +137,7 @@ internal fun BoxScope.DockCurveHandle(
                 .size(width = if (isCurveDragging) 38.dp else 32.dp, height = 4.dp)
                 .clip(CircleShape)
                 .background(
-                    if (isCurveDragging) palette.rimGlow.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.38f)
+                    if (isCurveDragging) palette.rimGlow.copy(alpha = 0.88f) else GlassTokens.HandleIdle
                 )
         )
     }
@@ -198,13 +200,11 @@ internal fun DockTransientLabelPill(
             val activeFolderForPill = openDockFolder?.takeIf { !isCurveDragging }
             Row(
                 modifier = Modifier
-                    .liquidGlass(
-                        cornerRadius = 99.dp,
-                        fill = palette.elevatedFill,
-                        rimGlow = if (activeFolderForPill != null) GlassTokens.Accent.copy(alpha = 0.75f) else palette.rimGlow,
-                        borderWidth = 0.85.dp,
-                        highlightStrength = palette.borderHighlightStrength,
-                        innerHighlightAlpha = palette.innerHighlightAlpha
+                    .kansoGlass(
+                        role = GlassSurfaceRole.Elevated,
+                        cornerRadius = KansoRadii.Pill,
+                        active = activeFolderForPill != null,
+                        activeRimColor = GlassTokens.Accent
                     )
                     .then(
                         if (activeFolderForPill != null) {
@@ -286,7 +286,7 @@ internal fun DockFinderAnchorGroup(
             onClick = onOpenFinder,
             iconSize = anchorSizeDp
         ) {
-            FinderDockIcon(size = anchorSizeDp, cornerRadius = 13.dp)
+            FinderDockIcon(size = anchorSizeDp, cornerRadius = KansoRadii.DockIcon)
         }
     }
 
@@ -328,15 +328,7 @@ internal fun RowScope.DockEmptyFallbackSlot(
             Box(
                 modifier = Modifier
                     .size(anchorSizeDp)
-                    .liquidGlass(
-                        cornerRadius = 13.dp,
-                        fill = palette.subtlePillFill,
-                        rimGlow = palette.rimGlow,
-                        borderWidth = 1.dp,
-                        highlightStrength = palette.borderHighlightStrength * 0.8f,
-                        innerHighlightAlpha = palette.innerHighlightAlpha,
-                        clipContent = true
-                    ),
+                    .kansoGlass(role = GlassSurfaceRole.DockIcon),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -400,7 +392,7 @@ internal fun DockSpotlightAnchorGroup(
             onClick = onOpenSearch,
             iconSize = anchorSizeDp
         ) {
-            SpotlightDockIcon(size = anchorSizeDp, cornerRadius = 13.dp)
+            SpotlightDockIcon(size = anchorSizeDp, cornerRadius = KansoRadii.DockIcon)
         }
     }
 }

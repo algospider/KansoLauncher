@@ -1,9 +1,15 @@
 package com.algospider.kansolauncher
 
 import com.algospider.kansolauncher.domain.AirBridgeStatus
+import com.algospider.kansolauncher.domain.AppEntry
 import com.algospider.kansolauncher.domain.CommandMatcher
+import com.algospider.kansolauncher.domain.MediaSessionSummary
+import com.algospider.kansolauncher.domain.NotificationSummary
+import com.algospider.kansolauncher.domain.ProfileType
 import com.algospider.kansolauncher.domain.QuickCommandId
 import com.algospider.kansolauncher.domain.SystemSnapshot
+import com.algospider.kansolauncher.domain.notificationSummaryFor
+import com.algospider.kansolauncher.domain.notificationSummaryKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -150,5 +156,84 @@ class CommandMatcherTest {
         )
         assertTrue(CommandMatcher.matchCommands(">dock", SystemSnapshot()).any { it.id == QuickCommandId.DOCK_MANAGER })
         assertTrue(CommandMatcher.matchCommands(">update", SystemSnapshot()).any { it.id == QuickCommandId.CHECK_UPDATES })
+    }
+
+    @Test
+    fun private_space_command_reflects_availability_and_lock_state() {
+        val noPrivate = CommandMatcher.buildAvailableCommands(SystemSnapshot(hasPrivateSpace = false))
+        assertFalse(noPrivate.any { it.id == QuickCommandId.PRIVATE_SPACE_TOGGLE })
+
+        val locked = CommandMatcher.buildAvailableCommands(
+            SystemSnapshot(hasPrivateSpace = true, isPrivateSpaceLocked = true)
+        ).first { it.id == QuickCommandId.PRIVATE_SPACE_TOGGLE }
+        assertTrue(locked.title.contains("Unlock"))
+
+        val unlocked = CommandMatcher.buildAvailableCommands(
+            SystemSnapshot(hasPrivateSpace = true, isPrivateSpaceLocked = false)
+        ).first { it.id == QuickCommandId.PRIVATE_SPACE_TOGGLE }
+        assertTrue(unlocked.title.contains("Lock"))
+        assertTrue(CommandMatcher.matchCommands(">private", SystemSnapshot(hasPrivateSpace = true)).isNotEmpty())
+    }
+
+    @Test
+    fun notification_badges_command_tracks_access_and_active_counts() {
+        val disabled = CommandMatcher.buildAvailableCommands(SystemSnapshot(notificationAccessGranted = false))
+            .first { it.id == QuickCommandId.NOTIFICATION_ACCESS }
+        assertTrue(disabled.subtitle.contains("Enable Notification Access"))
+
+        val withAlerts = CommandMatcher.buildAvailableCommands(
+            SystemSnapshot(
+                notificationAccessGranted = true,
+                activeNotifications = mapOf(
+                    "com.msg" to com.algospider.kansolauncher.domain.NotificationSummary(
+                        packageName = "com.msg",
+                        count = 3,
+                        latestTitle = "Alex",
+                        latestText = "Hey",
+                        postTimeMs = 1L
+                    )
+                )
+            )
+        ).first { it.id == QuickCommandId.NOTIFICATION_ACCESS }
+        assertTrue(withAlerts.subtitle.contains("3 active across 1 apps"))
+        assertTrue(CommandMatcher.matchCommands(">notif", SystemSnapshot()).any { it.id == QuickCommandId.NOTIFICATION_ACCESS })
+    }
+
+    @Test
+    fun media_commands_appear_only_when_session_active_and_notifications_are_profile_scoped() {
+        val noMedia = CommandMatcher.buildAvailableCommands(SystemSnapshot(activeMedia = null))
+        assertFalse(noMedia.any { it.id == QuickCommandId.MEDIA_PLAY_PAUSE })
+        assertFalse(noMedia.any { it.id == QuickCommandId.MEDIA_NEXT })
+
+        val withMedia = SystemSnapshot(
+            activeMedia = MediaSessionSummary(
+                packageName = "com.music",
+                appLabel = "Metrolist",
+                title = "Night Drive",
+                artist = "Kavinsky",
+                isPlaying = true
+            )
+        )
+        val cmds = CommandMatcher.matchCommands(">play", withMedia)
+        assertTrue(cmds.any { it.id == QuickCommandId.MEDIA_PLAY_PAUSE && it.title.contains("Pause · Night Drive") })
+        assertTrue(CommandMatcher.matchCommands(">next", withMedia).any { it.id == QuickCommandId.MEDIA_NEXT })
+
+        val personalApp = AppEntry("WhatsApp", "com.whatsapp", ".Home", 'W', profileId = 0, profileType = ProfileType.PERSONAL)
+        val workApp = AppEntry("WhatsApp", "com.whatsapp", ".Home", 'W', profileId = 10, profileType = ProfileType.WORK)
+        val map = mapOf(
+            notificationSummaryKey(0, "com.whatsapp") to NotificationSummary("com.whatsapp", 2, "Alex", "Hi", 10L, profileId = 0),
+            notificationSummaryKey(10, "com.whatsapp") to NotificationSummary("com.whatsapp", 5, "Boss", "Report", 20L, profileId = 10)
+        )
+        assertEquals(2, notificationSummaryFor(personalApp, map)?.count)
+        assertEquals(5, notificationSummaryFor(workApp, map)?.count)
+    }
+
+    @Test
+    fun guide_command_matches_help_and_manual_keywords() {
+        val available = CommandMatcher.buildAvailableCommands(SystemSnapshot())
+        assertTrue(available.any { it.id == QuickCommandId.KANSO_GUIDE })
+        assertTrue(CommandMatcher.matchCommands(">guide", SystemSnapshot()).any { it.id == QuickCommandId.KANSO_GUIDE })
+        assertTrue(CommandMatcher.matchCommands(">help", SystemSnapshot()).any { it.id == QuickCommandId.KANSO_GUIDE })
+        assertTrue(CommandMatcher.matchCommands(">stuck", SystemSnapshot()).any { it.id == QuickCommandId.KANSO_GUIDE })
     }
 }

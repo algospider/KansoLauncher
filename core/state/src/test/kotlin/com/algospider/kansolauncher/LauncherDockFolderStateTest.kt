@@ -10,6 +10,7 @@ import com.algospider.kansolauncher.domain.LaunchResult
 import com.algospider.kansolauncher.domain.LauncherPrefs
 import com.algospider.kansolauncher.domain.QuickCommandId
 import com.algospider.kansolauncher.domain.SearchEngine
+import com.algospider.kansolauncher.domain.SettingsSection
 import com.algospider.kansolauncher.domain.SystemSnapshot
 import com.algospider.kansolauncher.domain.UpdateCheckState
 import com.algospider.kansolauncher.ui.state.LauncherOverlay
@@ -185,7 +186,7 @@ class LauncherDockFolderStateTest {
             store.openFinder()
             store.onFinderQueryChange("beta")
             store.onOpenSettings()
-            assertEquals(LauncherOverlay.Settings, store.uiState.value.overlay)
+            assertEquals(LauncherOverlay.Settings(), store.uiState.value.overlay)
             assertEquals("", store.uiState.value.finderQuery)
 
             // 4. closeFinder() resets finderQuery, query, and overlay
@@ -321,7 +322,7 @@ class LauncherDockFolderStateTest {
             store.onOpenDockManager(fromSettings = true)
             assertEquals(LauncherOverlay.DockManager(fromSettings = true), store.uiState.value.overlay)
             store.onDismissOverlay()
-            assertEquals(LauncherOverlay.Settings, store.uiState.value.overlay)
+            assertEquals(LauncherOverlay.Settings(SettingsSection.DOCK), store.uiState.value.overlay)
 
             // Quick commands: >dock and >update
             store.openSearch()
@@ -331,7 +332,7 @@ class LauncherDockFolderStateTest {
             assertEquals(LauncherOverlay.None, store.uiState.value.overlay)
 
             store.onCommandClick(QuickCommandId.CHECK_UPDATES)
-            assertEquals(LauncherOverlay.Settings, store.uiState.value.overlay)
+            assertEquals(LauncherOverlay.Settings(SettingsSection.UPDATES), store.uiState.value.overlay)
             assertEquals(1, updates.checkCalls)
             assertTrue(store.uiState.value.updateState is UpdateCheckState.UpToDate)
         }

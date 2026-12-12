@@ -33,11 +33,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.algospider.kansolauncher.domain.AppEntry
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
+import com.algospider.kansolauncher.ui.theme.KansoRadii
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -183,12 +185,9 @@ private fun AlphabetScrubRailContent(
             Box(
                 modifier = Modifier
                     .size(70.dp)
-                    .liquidGlass(
-                        cornerRadius = 35.dp,
-                        fill = palette.elevatedFill,
-                        rimGlow = palette.rimGlow,
-                        highlightStrength = 1.35f,
-                        innerHighlightAlpha = palette.innerHighlightAlpha
+                    .kansoGlass(
+                        role = GlassSurfaceRole.Elevated,
+                        cornerRadius = KansoRadii.ScrubberHud
                     ),
                 contentAlignment = Alignment.Center
             ) {

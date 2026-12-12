@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.ArrowOutward
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Brightness6
@@ -29,7 +31,11 @@ import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
@@ -69,10 +75,12 @@ import com.algospider.kansolauncher.ui.components.AppIconBadge
 import com.algospider.kansolauncher.ui.components.AppIconResolver
 import com.algospider.kansolauncher.ui.components.GlassHairline
 import com.algospider.kansolauncher.ui.components.rememberPressScale
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
+import com.algospider.kansolauncher.ui.theme.KansoRadii
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -171,7 +179,6 @@ internal fun EvalResultCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interactionSource)
     val selectionBorder = if (selected) GlassTokens.Accent.copy(alpha = 0.65f) else Color.Transparent
@@ -184,15 +191,12 @@ internal fun EvalResultCard(
                 scaleX = scale
                 scaleY = scale
             }
-            .liquidGlass(
-                cornerRadius = 14.dp,
-                fill = palette.elevatedFill,
-                rimGlow = if (selected) GlassTokens.Accent else palette.rimGlow,
-                borderWidth = 1.dp,
-                highlightStrength = palette.borderHighlightStrength,
-                innerHighlightAlpha = palette.innerHighlightAlpha
+            .kansoGlass(
+                role = GlassSurfaceRole.Elevated,
+                cornerRadius = KansoRadii.Input,
+                active = selected
             )
-            .border(1.dp, selectionBorder, RoundedCornerShape(14.dp))
+            .border(1.dp, selectionBorder, RoundedCornerShape(KansoRadii.Input))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -203,12 +207,23 @@ internal fun EvalResultCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Calculate,
-            contentDescription = null,
-            tint = GlassTokens.Accent,
-            modifier = Modifier.size(20.dp)
-        )
+        val swatch = result.swatchArgb
+        if (swatch != null) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(Color(swatch))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.65f), CircleShape)
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Rounded.Calculate,
+                contentDescription = null,
+                tint = GlassTokens.Accent,
+                modifier = Modifier.size(20.dp)
+            )
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "= ${result.displayValue}",
@@ -312,7 +327,6 @@ internal fun WebSearchRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
     val interactionSource = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interactionSource)
@@ -325,15 +339,12 @@ internal fun WebSearchRow(
                 scaleX = scale
                 scaleY = scale
             }
-            .liquidGlass(
-                cornerRadius = 14.dp,
-                fill = palette.subtlePillFill,
-                rimGlow = if (selected) GlassTokens.Accent else palette.rimGlow.copy(alpha = 0.55f),
-                borderWidth = 1.dp,
-                highlightStrength = palette.borderHighlightStrength,
-                innerHighlightAlpha = palette.innerHighlightAlpha * 0.85f
+            .kansoGlass(
+                role = GlassSurfaceRole.Panel,
+                cornerRadius = KansoRadii.Input,
+                active = selected
             )
-            .border(1.dp, selectionBorder, RoundedCornerShape(14.dp))
+            .border(1.dp, selectionBorder, RoundedCornerShape(KansoRadii.Input))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -370,16 +381,11 @@ internal fun WebSearchRow(
 
 @Composable
 private fun ReturnKeycapPill() {
-    val palette = LocalAdaptiveGlassPalette.current
     Box(
         modifier = Modifier
-            .liquidGlass(
-                cornerRadius = 6.dp,
-                fill = palette.subtlePillFill,
-                rimGlow = palette.rimGlow.copy(alpha = 0.5f),
-                borderWidth = 0.75.dp,
-                highlightStrength = palette.borderHighlightStrength * 0.75f,
-                innerHighlightAlpha = palette.innerHighlightAlpha * 0.5f
+            .kansoGlass(
+                role = GlassSurfaceRole.Pill,
+                cornerRadius = KansoRadii.Badge
             )
             .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
@@ -394,11 +400,16 @@ private fun ReturnKeycapPill() {
 
 private fun commandIcon(id: QuickCommandId): ImageVector = when (id) {
     QuickCommandId.KANSO_SETTINGS -> Icons.Rounded.Tune
+    QuickCommandId.KANSO_GUIDE -> Icons.Rounded.AutoStories
     QuickCommandId.DOCK_MANAGER -> Icons.Rounded.ViewCarousel
     QuickCommandId.CHECK_UPDATES -> Icons.Rounded.SystemUpdateAlt
     QuickCommandId.FINDER -> Icons.Rounded.Folder
     QuickCommandId.DEFAULT_HOME -> Icons.Rounded.Home
     QuickCommandId.TORCH_TOGGLE -> Icons.Rounded.FlashlightOn
+    QuickCommandId.PRIVATE_SPACE_TOGGLE -> Icons.Rounded.Lock
+    QuickCommandId.NOTIFICATION_ACCESS -> Icons.Rounded.NotificationsActive
+    QuickCommandId.MEDIA_PLAY_PAUSE -> Icons.Rounded.MusicNote
+    QuickCommandId.MEDIA_NEXT -> Icons.Rounded.SkipNext
     QuickCommandId.TIMER -> Icons.Rounded.Timer
     QuickCommandId.WIFI -> Icons.Rounded.Wifi
     QuickCommandId.BLUETOOTH -> Icons.Rounded.Bluetooth

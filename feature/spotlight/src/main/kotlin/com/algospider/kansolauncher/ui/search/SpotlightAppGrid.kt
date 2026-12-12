@@ -39,9 +39,11 @@ import com.algospider.kansolauncher.domain.LaunchBounds
 import com.algospider.kansolauncher.ui.components.AppIconBadge
 import com.algospider.kansolauncher.ui.components.AppIconResolver
 import com.algospider.kansolauncher.ui.components.rememberPressScale
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
+import com.algospider.kansolauncher.ui.theme.KansoRadii
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 import com.algospider.kansolauncher.ui.theme.rememberGlassTextShadow
 import kotlin.math.roundToInt
 
@@ -103,7 +105,7 @@ internal fun SpotlightAppTile(
             app = app,
             iconCache = iconCache,
             size = 48.dp,
-            cornerRadius = 12.dp
+            cornerRadius = KansoRadii.Control
         )
         Text(
             text = app.label,
@@ -126,7 +128,6 @@ internal fun SpotlightEmptyState(
     hasQuery: Boolean,
     onClear: () -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -143,14 +144,7 @@ internal fun SpotlightEmptyState(
         if (hasQuery) {
             Box(
                 modifier = Modifier
-                    .liquidGlass(
-                        cornerRadius = 99.dp,
-                        fill = palette.subtlePillFill,
-                        rimGlow = palette.rimGlow,
-                        borderWidth = 0.85.dp,
-                        highlightStrength = palette.borderHighlightStrength,
-                        innerHighlightAlpha = palette.innerHighlightAlpha * 0.7f
-                    )
+                    .kansoGlass(role = GlassSurfaceRole.Pill, active = true)
                     .clickable(role = Role.Button, onClick = onClear)
                     .padding(horizontal = 14.dp, vertical = 7.dp)
             ) {

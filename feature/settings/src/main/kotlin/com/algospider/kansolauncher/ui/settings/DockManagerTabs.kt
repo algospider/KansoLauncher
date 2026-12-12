@@ -23,10 +23,11 @@ import com.algospider.kansolauncher.domain.DockFolder
 import com.algospider.kansolauncher.domain.SearchEngine
 import com.algospider.kansolauncher.ui.components.AppIconResolver
 import com.algospider.kansolauncher.ui.components.formatAppUsageSubtitle
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.MotionTokens
 import com.algospider.kansolauncher.ui.theme.formationLazyItem
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 import com.algospider.kansolauncher.ui.theme.AdaptiveGlassPalette
 
 internal fun LazyListScope.pinnedDockTabItems(
@@ -115,14 +116,7 @@ internal fun LazyListScope.foldersDockTabItems(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .liquidGlass(
-                        cornerRadius = 16.dp,
-                        fill = palette.subtlePillFill,
-                        rimGlow = palette.rimGlow.copy(alpha = 0.45f),
-                        borderWidth = 0.75.dp,
-                        highlightStrength = palette.borderHighlightStrength * 0.7f,
-                        innerHighlightAlpha = palette.innerHighlightAlpha * 0.65f
-                    )
+                    .kansoGlass(role = GlassSurfaceRole.Panel)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {

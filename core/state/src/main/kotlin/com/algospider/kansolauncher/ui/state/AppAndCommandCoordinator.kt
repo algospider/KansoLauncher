@@ -11,6 +11,7 @@ import com.algospider.kansolauncher.domain.LaunchResult
 import com.algospider.kansolauncher.domain.LauncherPrefs
 import com.algospider.kansolauncher.domain.PrefsGateway
 import com.algospider.kansolauncher.domain.QuickCommandId
+import com.algospider.kansolauncher.domain.SettingsSection
 import com.algospider.kansolauncher.domain.SystemGateway
 import com.algospider.kansolauncher.domain.UpdateGateway
 import kotlinx.coroutines.CoroutineDispatcher
@@ -33,7 +34,7 @@ internal class AppAndCommandCoordinator(
     private val ioDispatcher: CoroutineDispatcher,
     private val emitEffect: (UiEffect) -> Unit,
     private val onOpenFinder: () -> Unit,
-    private val onOpenSettings: () -> Unit,
+    private val onOpenSettings: (SettingsSection) -> Unit,
     private val onOpenDockManager: () -> Unit,
     private val onCloseSearch: () -> Unit,
     private val onUpdatePrefs: ((LauncherPrefs) -> LauncherPrefs) -> Unit
@@ -133,10 +134,11 @@ internal class AppAndCommandCoordinator(
     fun executeCommand(id: QuickCommandId) {
         emitEffect(UiEffect.Haptic(HapticType.TAP))
         when (val result = systemGateway.executeCommand(id)) {
-            is CommandExecResult.OpenKansoSettings -> onOpenSettings()
+            is CommandExecResult.OpenKansoSettings -> onOpenSettings(SettingsSection.HUB)
+            is CommandExecResult.OpenKansoGuide -> onOpenSettings(SettingsSection.GUIDE)
             is CommandExecResult.OpenDockManager -> onOpenDockManager()
             is CommandExecResult.CheckForUpdates -> {
-                onOpenSettings()
+                onOpenSettings(SettingsSection.UPDATES)
                 updateGateway.checkForUpdates()
             }
             is CommandExecResult.OpenFinder -> onOpenFinder()
@@ -144,9 +146,15 @@ internal class AppAndCommandCoordinator(
                 onCloseSearch()
                 emitEffect(UiEffect.RequestDefaultHomeRole)
             }
+            is CommandExecResult.OpenedNotificationAccess -> onCloseSearch()
             is CommandExecResult.ToggledTorch -> {
                 onCloseSearch()
                 emitEffect(UiEffect.Toast(if (result.isOn) "Flashlight on" else "Flashlight off"))
+            }
+            is CommandExecResult.ToggledPrivateSpace -> {
+                onCloseSearch()
+                scope.launch { catalogGateway.refreshCatalog() }
+                emitEffect(UiEffect.Toast(if (result.isLocked) "Private Space locked" else "Unlock Private Space"))
             }
             is CommandExecResult.Executed -> onCloseSearch()
             is CommandExecResult.Failed -> emitEffect(UiEffect.Toast(result.message))
@@ -244,5 +252,38 @@ internal class AppAndCommandCoordinator(
     fun requestDefaultHome() {
         emitEffect(UiEffect.Haptic(HapticType.TAP))
         emitEffect(UiEffect.RequestDefaultHomeRole)
+    }
+
+    fun requestNotificationAccess() {
+        emitEffect(UiEffect.Haptic(HapticType.TAP))
+        if (!systemGateway.requestNotificationAccess()) {
+            emitEffect(UiEffect.Toast("Unable to open Notification Access"))
+        }
+    }
+
+    fun clearAppNotifications(packageName: String, profileId: Int = 0) {
+        emitEffect(UiEffect.Haptic(HapticType.TICK))
+        systemGateway.clearPackageNotifications(packageName, profileId)
+    }
+
+    fun toggleMediaPlayPause() {
+        emitEffect(UiEffect.Haptic(HapticType.TAP))
+        if (!systemGateway.toggleMediaPlayPause()) {
+            emitEffect(UiEffect.Toast("No active media player"))
+        }
+    }
+
+    fun skipMediaNext() {
+        emitEffect(UiEffect.Haptic(HapticType.TICK))
+        if (!systemGateway.skipMediaNext()) {
+            emitEffect(UiEffect.Toast("Unable to skip track"))
+        }
+    }
+
+    fun openActiveMediaApp() {
+        emitEffect(UiEffect.Haptic(HapticType.TAP))
+        if (!systemGateway.openActiveMediaApp()) {
+            emitEffect(UiEffect.Toast("Unable to open media player"))
+        }
     }
 }

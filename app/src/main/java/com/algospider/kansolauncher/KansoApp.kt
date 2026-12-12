@@ -52,7 +52,9 @@ class KansoApp : Application() {
             context = this,
             pinnedKeysProvider = { prefsRepository.prefs.value.pinnedKeys.toSet() }
         )
-        catalogRepository = LauncherCatalogRepository(this)
+        catalogRepository = LauncherCatalogRepository(this).apply {
+            attachHostViewProvider { systemBridge.currentDecorView }
+        }
         fileRepository = FileRepository(this)
         updateRepository = GitHubUpdateRepository(this)
         catalogRepository.startObserving()

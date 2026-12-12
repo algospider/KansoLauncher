@@ -14,6 +14,7 @@ import com.algospider.kansolauncher.domain.FileSortMode
 import com.algospider.kansolauncher.domain.FinderEngine
 import com.algospider.kansolauncher.domain.FinderListing
 import com.algospider.kansolauncher.domain.FinderLocation
+import com.algospider.kansolauncher.domain.FinderPreview
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -106,15 +107,7 @@ class FileRepository(
             .take(MAX_DIR_ENTRIES)
             .map { file ->
                 val isDir = file.isDirectory
-                val childCount = if (isDir) {
-                    try {
-                        file.list()?.size
-                    } catch (_: Throwable) {
-                        null
-                    }
-                } else {
-                    null
-                }
+                val childCount = if (isDir) FinderPreviewLoader.countChildrenCapped(file) else null
                 FileItem(
                     name = file.name,
                     path = file.absolutePath,
@@ -280,6 +273,9 @@ class FileRepository(
         }
         return false
     }
+
+    override suspend fun loadFilePreview(item: FileItem): FinderPreview? =
+        withContext(ioDispatcher) { FinderPreviewLoader.loadPreview(appContext, item) }
 
     private fun resolveMimeType(name: String): String {
         val ext = name.substringAfterLast('.', "").lowercase(Locale.US)

@@ -33,6 +33,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -59,6 +61,7 @@ import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.MotionTokens
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -80,6 +83,9 @@ fun HomeScreen(
     onSwipeDown: () -> Unit,
     onDateClick: () -> Unit,
     onAirBridgeClick: () -> Unit,
+    onMediaPlayPause: () -> Unit = {},
+    onMediaNext: () -> Unit = {},
+    onMediaAppClick: () -> Unit = {},
     onTorchPillClick: () -> Unit,
     onDefaultHomeClick: () -> Unit,
     onDismissDefaultHomeHint: () -> Unit,
@@ -88,7 +94,6 @@ fun HomeScreen(
 ) {
     val snapshot = uiState.systemSnapshot
     val prefs = uiState.prefs
-    val palette = LocalAdaptiveGlassPalette.current
     val reducedMotion = LocalReducedMotion.current
     val animSpeed = LocalAnimationSpeed.current
     val haptics = LocalKansoHaptics.current
@@ -97,6 +102,9 @@ fun HomeScreen(
     val swipeThresholdPx = remember(density) { with(density) { 48.dp.toPx() } }
     val maxPullPx = remember(density) { with(density) { 92.dp.toPx() } }
     val pullOffsetPx = remember { Animatable(0f) }
+    var syncDragPullPx by remember { mutableFloatStateOf(0f) }
+    var isDraggingPull by remember { mutableStateOf(false) }
+    var pullResetJob by remember { mutableStateOf<Job?>(null) }
 
     val entranceProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
     LaunchedEffect(reducedMotion, animSpeed) {
@@ -116,82 +124,12 @@ fun HomeScreen(
     }
 
     val showAirBridge = snapshot.airBridgeInstalled && prefs.showAirBridgePill
+    val showMediaPill = prefs.showHomeMediaPill && snapshot.notificationAccessGranted && snapshot.activeMedia != null
     val showTorchPill = snapshot.torchAvailable && snapshot.isTorchOn
     val showDefaultHomePill = !snapshot.isDefaultHome && !prefs.dismissedDefaultHomeHint
 
     BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(swipeThresholdPx, maxPullPx, reducedMotion, haptics) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val velocityTracker = VelocityTracker()
-                    velocityTracker.addPosition(down.uptimeMillis, down.position)
-                    var totalDy = 0f
-                    var crossedThreshold = false
-                    val dragStart = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
-                        totalDy += over
-                        velocityTracker.addPosition(change.uptimeMillis, change.position)
-                        change.consume()
-                        if (!crossedThreshold && abs(totalDy) >= swipeThresholdPx) {
-                            crossedThreshold = true
-                            haptics.threshold()
-                        }
-                        if (!reducedMotion) {
-                            scope.launch { pullOffsetPx.snapTo(rubberBandOffset(totalDy, maxPullPx)) }
-                        }
-                    }
-                    if (dragStart != null) {
-                        val completed = verticalDrag(dragStart.id) { change ->
-                            totalDy += (change.position.y - change.previousPosition.y)
-                            velocityTracker.addPosition(change.uptimeMillis, change.position)
-                            change.consume()
-                            if (!crossedThreshold && abs(totalDy) >= swipeThresholdPx) {
-                                crossedThreshold = true
-                                haptics.threshold()
-                            } else if (crossedThreshold && abs(totalDy) < swipeThresholdPx * 0.65f) {
-                                crossedThreshold = false
-                            }
-                            if (!reducedMotion) {
-                                scope.launch { pullOffsetPx.snapTo(rubberBandOffset(totalDy, maxPullPx)) }
-                            }
-                        }
-                        val velocityY = if (completed) velocityTracker.calculateVelocity().y else 0f
-                        when {
-                            completed && (totalDy <= -swipeThresholdPx || (totalDy < -18f && velocityY <= -750f)) -> {
-                                if (!crossedThreshold) haptics.threshold()
-                                scope.launch { pullOffsetPx.snapTo(0f) }
-                                onOpenSearch(false)
-                            }
-                            completed && (totalDy >= swipeThresholdPx || (totalDy > 18f && velocityY >= 750f)) -> {
-                                if (!crossedThreshold) haptics.threshold()
-                                scope.launch {
-                                    pullOffsetPx.animateTo(
-                                        0f,
-                                        spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium)
-                                    )
-                                }
-                                onSwipeDown()
-                            }
-                            else -> {
-                                scope.launch {
-                                    pullOffsetPx.animateTo(
-                                        0f,
-                                        spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
-                                    )
-                                }
-                            }
-                        }
-                    } else if (pullOffsetPx.value != 0f) {
-                        scope.launch {
-                            pullOffsetPx.animateTo(
-                                0f,
-                                spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
-                            )
-                        }
-                    }
-                }
-            }
+        modifier = Modifier.fillMaxSize()
     ) {
         val screenWidth = maxWidth
         val dockOuterHorizontalPadding = if (screenWidth < 368.dp) 10.dp else 14.dp
@@ -200,11 +138,98 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .pointerInput(swipeThresholdPx, maxPullPx, reducedMotion, haptics) {
+                    val edgeGuardPx = 16.dp.toPx()
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        // Never steal edge drags that belong to OS notification shade or gesture nav bar
+                        if (down.position.y < edgeGuardPx || down.position.y > size.height - edgeGuardPx) {
+                            return@awaitEachGesture
+                        }
+                        pullResetJob?.cancel()
+                        val velocityTracker = VelocityTracker()
+                        velocityTracker.addPosition(down.uptimeMillis, down.position)
+                        var totalDy = 0f
+                        var crossedThreshold = false
+                        val dragStart = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
+                            totalDy += over
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
+                            change.consume()
+                            if (!crossedThreshold && abs(totalDy) >= swipeThresholdPx) {
+                                crossedThreshold = true
+                                haptics.threshold()
+                            }
+                            if (!reducedMotion) {
+                                isDraggingPull = true
+                                syncDragPullPx = rubberBandOffset(totalDy, maxPullPx)
+                            }
+                        }
+                        if (dragStart != null) {
+                            val completed = verticalDrag(dragStart.id) { change ->
+                                totalDy += (change.position.y - change.previousPosition.y)
+                                velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                change.consume()
+                                if (!crossedThreshold && abs(totalDy) >= swipeThresholdPx) {
+                                    crossedThreshold = true
+                                    haptics.threshold()
+                                } else if (crossedThreshold && abs(totalDy) < swipeThresholdPx * 0.65f) {
+                                    crossedThreshold = false
+                                }
+                                if (!reducedMotion) {
+                                    isDraggingPull = true
+                                    syncDragPullPx = rubberBandOffset(totalDy, maxPullPx)
+                                }
+                            }
+                            val startFrom = if (isDraggingPull) syncDragPullPx else pullOffsetPx.value
+                            isDraggingPull = false
+                            syncDragPullPx = 0f
+                            val velocityY = if (completed) velocityTracker.calculateVelocity().y else 0f
+                            when {
+                                completed && (totalDy <= -swipeThresholdPx || (totalDy < -18f && velocityY <= -750f)) -> {
+                                    if (!crossedThreshold) haptics.threshold()
+                                    pullResetJob = scope.launch { pullOffsetPx.snapTo(0f) }
+                                    onOpenSearch(false)
+                                }
+                                completed && (totalDy >= swipeThresholdPx || (totalDy > 18f && velocityY >= 750f)) -> {
+                                    if (!crossedThreshold) haptics.threshold()
+                                    pullResetJob = scope.launch {
+                                        pullOffsetPx.snapTo(startFrom)
+                                        pullOffsetPx.animateTo(
+                                            0f,
+                                            spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium)
+                                        )
+                                    }
+                                    onSwipeDown()
+                                }
+                                else -> {
+                                    pullResetJob = scope.launch {
+                                        pullOffsetPx.snapTo(startFrom)
+                                        pullOffsetPx.animateTo(
+                                            0f,
+                                            spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
+                                        )
+                                    }
+                                }
+                            }
+                        } else if (isDraggingPull || pullOffsetPx.value != 0f) {
+                            val startFrom = if (isDraggingPull) syncDragPullPx else pullOffsetPx.value
+                            isDraggingPull = false
+                            syncDragPullPx = 0f
+                            pullResetJob = scope.launch {
+                                pullOffsetPx.snapTo(startFrom)
+                                pullOffsetPx.animateTo(
+                                    0f,
+                                    spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
+                                )
+                            }
+                        }
+                    }
+                },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Minimal corner Liquid Glass utility pills (Date chip + AirBridge when present; Settings removed per minimalism — double-tap wallpaper or >kanso opens Settings)
-            if (prefs.showHomeDatePill || showAirBridge) {
+            // Minimal corner Liquid Glass utility pills (Date + Media/AirBridge when active)
+            if (prefs.showHomeDatePill || showMediaPill || showAirBridge) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -218,12 +243,16 @@ fun HomeScreen(
                     HomeCornerControls(
                         showDatePill = prefs.showHomeDatePill,
                         dateText = fullDateText,
+                        activeMedia = if (showMediaPill) snapshot.activeMedia else null,
                         showAirBridge = showAirBridge,
                         airBridgeStatus = snapshot.airBridgeStatus,
                         onDateClick = {
                             haptics.tap()
                             onDateClick()
                         },
+                        onMediaPlayPause = onMediaPlayPause,
+                        onMediaNext = onMediaNext,
+                        onMediaAppClick = onMediaAppClick,
                         onAirBridgeClick = onAirBridgeClick
                     )
                 }
@@ -325,7 +354,7 @@ fun HomeScreen(
                             .fillMaxWidth()
                             .padding(horizontal = dockOuterHorizontalPadding)
                             .graphicsLayer {
-                                val pull = pullOffsetPx.value
+                                val pull = if (isDraggingPull) syncDragPullPx else pullOffsetPx.value
                                 val upwardRatio = (-pull / swipeThresholdPx).coerceIn(0f, 1.25f)
                                 val entryScale = 0.92f + (0.08f * entranceProgress.value)
                                 val gestureScale = if (reducedMotion) 1f else (1f - 0.06f * upwardRatio)

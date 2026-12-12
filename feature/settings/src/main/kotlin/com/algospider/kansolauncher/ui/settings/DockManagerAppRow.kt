@@ -38,9 +38,11 @@ import com.algospider.kansolauncher.domain.ProfileType
 import com.algospider.kansolauncher.ui.components.AppIconBadge
 import com.algospider.kansolauncher.ui.components.AppIconResolver
 import com.algospider.kansolauncher.ui.components.ProfileTag
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
+import com.algospider.kansolauncher.ui.theme.KansoRadii
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 
 @Composable
 internal fun DockManagerAppRow(
@@ -62,13 +64,10 @@ internal fun DockManagerAppRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .liquidGlass(
-                cornerRadius = 14.dp,
-                fill = palette.subtlePillFill,
-                rimGlow = if (isEmphasized) GlassTokens.Accent.copy(alpha = 0.55f) else palette.rimGlow.copy(alpha = 0.45f),
-                borderWidth = 0.75.dp,
-                highlightStrength = palette.borderHighlightStrength * 0.7f,
-                innerHighlightAlpha = palette.innerHighlightAlpha * 0.65f
+            .kansoGlass(
+                role = GlassSurfaceRole.Control,
+                cornerRadius = KansoRadii.Input,
+                active = isEmphasized
             )
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,

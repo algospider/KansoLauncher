@@ -37,13 +37,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
+import com.algospider.kansolauncher.ui.theme.KansoGlassPhysics
+import com.algospider.kansolauncher.ui.theme.KansoRadii
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
-import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.MotionTokens
-import com.algospider.kansolauncher.ui.theme.glassPanel
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 import com.algospider.kansolauncher.ui.theme.liquidGlass
 
 @Composable
@@ -81,7 +83,7 @@ fun GlassHairline(
 ) {
     HorizontalDivider(
         modifier = modifier.fillMaxWidth(),
-        thickness = 0.75.dp,
+        thickness = KansoGlassPhysics.HairlineThickness,
         color = color
     )
 }
@@ -94,7 +96,7 @@ fun GlassVerticalHairline(
     val palette = LocalAdaptiveGlassPalette.current
     Box(
         modifier = modifier
-            .width(0.85.dp)
+            .width(KansoGlassPhysics.VerticalHairlineWidth)
             .height(height)
             .background(palette.rimGlow.copy(alpha = 0.30f))
     )
@@ -132,10 +134,10 @@ fun StatusPill(
                 scaleX = scale
                 scaleY = scale
             }
-            .glassPanel(
-                cornerRadius = 99.dp,
-                fill = palette.subtlePillFill,
-                highlightStrength = palette.borderHighlightStrength * 0.9f
+            .kansoGlass(
+                role = GlassSurfaceRole.Pill,
+                cornerRadius = KansoRadii.Pill,
+                rimOverride = dotColor
             )
             .clickable(
                 interactionSource = interactionSource,
@@ -188,14 +190,7 @@ fun WindowCloseButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .liquidGlass(
-                cornerRadius = 99.dp,
-                fill = palette.subtlePillFill,
-                rimGlow = palette.rimGlow.copy(alpha = 0.45f),
-                borderWidth = 0.75.dp,
-                highlightStrength = palette.borderHighlightStrength * 0.75f,
-                innerHighlightAlpha = palette.innerHighlightAlpha * 0.55f
-            )
+            .kansoGlass(role = GlassSurfaceRole.Pill)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

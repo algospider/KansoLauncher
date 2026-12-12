@@ -2,6 +2,7 @@ package com.algospider.kansolauncher.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
@@ -31,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.algospider.kansolauncher.domain.DockSortMode
 import com.algospider.kansolauncher.domain.GlassThemeMode
+import com.algospider.kansolauncher.domain.IconPackInfo
+import com.algospider.kansolauncher.domain.IconStyleMode
 import com.algospider.kansolauncher.domain.LauncherPrefs
 import com.algospider.kansolauncher.domain.SystemSnapshot
 import com.algospider.kansolauncher.ui.components.GlassHairline
@@ -39,10 +43,11 @@ import com.algospider.kansolauncher.ui.components.SettingSliderRow
 import com.algospider.kansolauncher.ui.components.SettingToggleRow
 import com.algospider.kansolauncher.ui.components.SettingsGroupCard
 import com.algospider.kansolauncher.ui.components.SystemActionRow
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
-import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.KansoRadii
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 import kotlin.math.roundToInt
 
 @Composable
@@ -50,9 +55,9 @@ internal fun SettingsGlassSection(
     prefs: LauncherPrefs,
     activeTheme: GlassThemeMode,
     systemSnapshot: SystemSnapshot,
+    installedIconPacks: List<IconPackInfo>,
     onUpdatePrefs: ((LauncherPrefs) -> LauncherPrefs) -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
     SettingsGroupCard(title = "Glass & Transparency") {
         Text(
@@ -73,13 +78,9 @@ internal fun SettingsGlassSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .liquidGlass(
-                    cornerRadius = 14.dp,
-                    fill = palette.panelFill,
-                    rimGlow = palette.rimGlow.copy(alpha = 0.45f),
-                    borderWidth = 0.8.dp,
-                    highlightStrength = palette.borderHighlightStrength * 0.8f,
-                    innerHighlightAlpha = palette.innerHighlightAlpha * 0.6f
+                .kansoGlass(
+                    role = GlassSurfaceRole.Control,
+                    cornerRadius = KansoRadii.Input
                 )
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -161,6 +162,93 @@ internal fun SettingsGlassSection(
                 }
             )
         }
+        GlassHairline()
+        val effectiveIconStyle = prefs.effectiveIconStyle
+        Text(
+            text = "Glass Icon Style",
+            color = GlassTokens.TextPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Text(
+            text = when (effectiveIconStyle) {
+                IconStyleMode.ORIGINAL -> "Full-color system icons or active icon pack"
+                IconStyleMode.CLEAR -> "Translucent Liquid Glass tiles with crystal white etched glyphs"
+                IconStyleMode.TINTED -> "Wallpaper-harmonized tinted glass tiles with luminous glyphs"
+            },
+            color = GlassTokens.TextSecondary,
+            fontSize = 12.sp
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .kansoGlass(
+                    role = GlassSurfaceRole.Control,
+                    cornerRadius = KansoRadii.Input
+                )
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            IconStyleMode.entries.forEach { style ->
+                val selected = style == effectiveIconStyle
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("settings_icon_style_${style.id}")
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) GlassTokens.AccentSubtle else Color.Transparent)
+                        .clickable(role = Role.Tab) {
+                            haptics.threshold()
+                            onUpdatePrefs {
+                                it.copy(
+                                    iconStyle = style,
+                                    monochromeIcons = style != IconStyleMode.ORIGINAL
+                                )
+                            }
+                        }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = style.label,
+                        color = if (selected) GlassTokens.Accent else GlassTokens.TextSecondary,
+                        fontSize = 12.5.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                    )
+                }
+            }
+        }
+        if (installedIconPacks.isNotEmpty() || prefs.iconPackPackage != null) {
+            GlassHairline()
+            Text(
+                text = "Icon Pack",
+                color = GlassTokens.TextPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val activePkg = prefs.iconPackPackage
+                QuickPresetChip(
+                    label = "System Default",
+                    selected = activePkg == null,
+                    modifier = Modifier.testTag("settings_icon_pack_default"),
+                    onClick = { onUpdatePrefs { it.copy(iconPackPackage = null) } }
+                )
+                installedIconPacks.forEach { pack ->
+                    QuickPresetChip(
+                        label = pack.label,
+                        selected = activePkg == pack.packageName,
+                        modifier = Modifier.testTag("settings_icon_pack_${pack.packageName}"),
+                        onClick = { onUpdatePrefs { it.copy(iconPackPackage = pack.packageName) } }
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -170,7 +258,6 @@ internal fun SettingsDockSection(
     onUpdatePrefs: ((LauncherPrefs) -> LauncherPrefs) -> Unit,
     onOpenDockManager: () -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
     SettingsGroupCard(title = "Curved Dock") {
         Text(
@@ -191,13 +278,9 @@ internal fun SettingsDockSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .liquidGlass(
-                    cornerRadius = 14.dp,
-                    fill = palette.panelFill,
-                    rimGlow = palette.rimGlow.copy(alpha = 0.45f),
-                    borderWidth = 0.8.dp,
-                    highlightStrength = palette.borderHighlightStrength * 0.8f,
-                    innerHighlightAlpha = palette.innerHighlightAlpha * 0.6f
+                .kansoGlass(
+                    role = GlassSurfaceRole.Control,
+                    cornerRadius = KansoRadii.Input
                 )
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)

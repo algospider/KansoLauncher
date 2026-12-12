@@ -282,7 +282,74 @@ object SearchEngine {
                 }
             }
         }
+
+        // Typo-tolerant Damerau-Levenshtein match on 4+ alphanumeric queries for thumb slips
+        if (q.length >= 4 && q.any { it.isLetterOrDigit() }) {
+            val maxDist = if (q.length >= 7) 2 else 1
+            var bestDist = Int.MAX_VALUE
+            val candidates = ArrayList<String>(words.size + 1).apply {
+                add(norm.take(q.length + maxDist))
+                for (w in words) {
+                    if (w.length >= 3) {
+                        add(w)
+                        if (w.length > q.length + maxDist) {
+                            add(w.take(q.length))
+                        }
+                    }
+                }
+            }
+            for (cand in candidates) {
+                if (kotlin.math.abs(cand.length - q.length) <= maxDist) {
+                    val d = damerauLevenshteinBounded(q, cand, maxDist)
+                    if (d in 1..maxDist && d < bestDist) bestDist = d
+                }
+            }
+            if (bestDist == 1) return 140
+            if (bestDist == 2) return 90
+        }
         return 0
+    }
+
+    fun searchPinnedShortcuts(shortcuts: List<PinnedShortcut>, rawQuery: String): List<PinnedShortcut> {
+        if (shortcuts.isEmpty()) return emptyList()
+        val q = rawQuery.trim().lowercase(Locale.US)
+        if (q.isEmpty()) return shortcuts
+        return shortcuts
+            .mapNotNull { sc ->
+                val s = matchScore(sc.shortLabel, q)
+                if (s > 0) s to sc else null
+            }
+            .sortedByDescending { it.first }
+            .map { it.second }
+    }
+
+    private fun damerauLevenshteinBounded(a: String, b: String, maxDist: Int): Int {
+        val m = a.length
+        val n = b.length
+        if (kotlin.math.abs(m - n) > maxDist) return maxDist + 1
+        var prev2 = IntArray(n + 1)
+        var prev = IntArray(n + 1) { it }
+        var curr = IntArray(n + 1)
+        for (i in 1..m) {
+            curr[0] = i
+            var rowMin = curr[0]
+            val ai = a[i - 1]
+            for (j in 1..n) {
+                val cost = if (ai == b[j - 1]) 0 else 1
+                var best = minOf(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
+                if (i > 1 && j > 1 && ai == b[j - 2] && a[i - 2] == b[j - 1]) {
+                    best = minOf(best, prev2[j - 2] + 1)
+                }
+                curr[j] = best
+                if (best < rowMin) rowMin = best
+            }
+            if (rowMin > maxDist) return maxDist + 1
+            val tmp = prev2
+            prev2 = prev
+            prev = curr
+            curr = tmp
+        }
+        return prev[n]
     }
 
     fun splitTokens(label: String): List<String> {

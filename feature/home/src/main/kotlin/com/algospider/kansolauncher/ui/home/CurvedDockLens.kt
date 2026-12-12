@@ -6,16 +6,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import com.algospider.kansolauncher.ui.theme.AdaptiveGlassPalette
-import com.algospider.kansolauncher.ui.theme.specularBorderBrush
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
+import com.algospider.kansolauncher.ui.theme.drawKansoGlassPath
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -101,54 +96,16 @@ internal fun CurvedDockGlassSurface(
                         close()
                     }
 
-                    val fill = palette.dockFill
-                    val bottomFill = fill.copy(alpha = (fill.alpha + 0.06f).coerceAtMost(0.98f))
-                    val midFill = lerp(fill, bottomFill, 0.45f)
-
-                    clipPath(dockPath) {
-                        drawRect(brush = Brush.verticalGradient(0f to fill, 0.52f to midFill, 1f to bottomFill))
-                        val shimmerAlpha = (palette.innerHighlightAlpha * 0.36f * palette.borderHighlightStrength)
-                            .coerceIn(0f, 0.14f)
-                        if (shimmerAlpha > 0f) {
-                            drawRect(
-                                brush = Brush.linearGradient(
-                                    0f to Color.White.copy(alpha = shimmerAlpha),
-                                    0.45f to Color.Transparent,
-                                    1f to palette.rimGlow.copy(alpha = shimmerAlpha * 0.65f)
-                                )
-                            )
-                        }
-                        val topSheenAlpha = (palette.innerHighlightAlpha * palette.borderHighlightStrength)
-                            .coerceIn(0f, 0.28f)
-                        if (topSheenAlpha > 0f) {
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    0f to Color.White.copy(alpha = topSheenAlpha),
-                                    0.45f to Color.Transparent
-                                )
-                            )
-                        }
-                        val apexY = endCenterY - effectiveDelta
-                        val focusRadius = capR * 1.15f
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    palette.rimGlow.copy(alpha = if (isCurveDragging) 0.24f else 0.12f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(spanMid, apexY),
-                                radius = focusRadius
-                            ),
-                            center = Offset(spanMid, apexY),
-                            radius = focusRadius
-                        )
-                    }
-
-                    val strokePx = with(density) { 1.dp.toPx() }
-                    drawPath(
+                    val dockSpec = palette.surfaceSpec(GlassSurfaceRole.Dock)
+                    val apexY = endCenterY - effectiveDelta
+                    val focusRadius = capR * 1.15f
+                    drawKansoGlassPath(
                         path = dockPath,
-                        brush = specularBorderBrush(palette.borderHighlightStrength, palette.rimGlow),
-                        style = Stroke(width = strokePx)
+                        spec = dockSpec,
+                        strokePx = with(density) { dockSpec.borderWidth.toPx() },
+                        focusGlowCenter = Offset(spanMid, apexY),
+                        focusGlowRadius = focusRadius,
+                        focusGlowAlpha = if (isCurveDragging) 0.24f else 0.12f
                     )
                 }
         )

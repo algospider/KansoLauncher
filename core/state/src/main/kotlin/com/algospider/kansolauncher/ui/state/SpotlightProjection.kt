@@ -6,8 +6,11 @@ import com.algospider.kansolauncher.domain.AppUsage
 import com.algospider.kansolauncher.domain.CommandMatcher
 import com.algospider.kansolauncher.domain.DockItem
 import com.algospider.kansolauncher.domain.FinderEngine
+import com.algospider.kansolauncher.domain.IconPackInfo
 import com.algospider.kansolauncher.domain.LauncherPrefs
+import com.algospider.kansolauncher.domain.PinnedShortcut
 import com.algospider.kansolauncher.domain.SearchEngine
+import com.algospider.kansolauncher.domain.SettingsSection
 import com.algospider.kansolauncher.domain.SpotlightEvaluator
 import com.algospider.kansolauncher.domain.SystemSnapshot
 import com.algospider.kansolauncher.domain.UpdateCheckState
@@ -36,7 +39,8 @@ internal data class CoreStoreInputs(
     val prefs: LauncherPrefs,
     val prefsLoaded: Boolean,
     val usage: Map<String, AppUsage>,
-    val snapshot: SystemSnapshot
+    val snapshot: SystemSnapshot,
+    val installedIconPacks: List<IconPackInfo> = emptyList()
 )
 
 /** Pure state projection transforming raw store streams into immutable UI state. */
@@ -50,7 +54,7 @@ internal object SpotlightProjection {
         currentVersionName: String,
         maxPinned: Int
     ): LauncherUiState {
-        val (internal, allApps, prefs, prefsLoaded, usage, snapshot) = core
+        val (internal, allApps, prefs, prefsLoaded, usage, snapshot, installedIconPacks) = core
         val visibleApps = allApps.filter { it.key !in prefs.hiddenKeys }
         val hiddenApps = allApps.filter { it.key in prefs.hiddenKeys }
         val visibleByKey = visibleApps.associateBy { it.key }
@@ -130,6 +134,11 @@ internal object SpotlightProjection {
             emptyList()
         }
 
+        val matchedShortcuts = if (isCommandMode || evalResult != null) {
+            emptyList()
+        } else {
+            SearchEngine.searchPinnedShortcuts(prefs.pinnedShortcuts, trimmed)
+        }
         val showAlphaLetters = prefs.sortMode == AppSortMode.ALPHA && trimmed.isEmpty() && !isCommandMode
         val sectionLetters = if (showAlphaLetters) SearchEngine.computeSectionLetters(filteredApps) else emptyList()
 
@@ -172,6 +181,8 @@ internal object SpotlightProjection {
             hiddenApps = hiddenApps,
             filteredApps = filteredApps,
             recentApps = recentApps,
+            pinnedShortcuts = matchedShortcuts,
+            installedIconPacks = installedIconPacks,
             matchedCommands = matchedCommands,
             evalResult = evalResult,
             sectionLetters = sectionLetters,
@@ -206,10 +217,10 @@ internal object SpotlightProjection {
         } else {
             prev.copy(homeResetToken = prev.homeResetToken + 1L, overlay = LauncherOverlay.None)
         }
-        is LauncherOverlay.FileActions -> prev.copy(overlay = LauncherOverlay.Finder)
+        is LauncherOverlay.FileActions, is LauncherOverlay.FileQuickLook -> prev.copy(overlay = LauncherOverlay.Finder)
         is LauncherOverlay.Settings -> prev.copy(homeResetToken = prev.homeResetToken + 1L, overlay = LauncherOverlay.None)
         is LauncherOverlay.DockManager -> if (current.fromSettings) {
-            prev.copy(overlay = LauncherOverlay.Settings)
+            prev.copy(overlay = LauncherOverlay.Settings(SettingsSection.DOCK))
         } else {
             prev.copy(homeResetToken = prev.homeResetToken + 1L, overlay = LauncherOverlay.None)
         }

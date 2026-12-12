@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import com.algospider.kansolauncher.domain.AppEntry
 import com.algospider.kansolauncher.domain.AppSortMode
 import com.algospider.kansolauncher.domain.LaunchBounds
+import com.algospider.kansolauncher.domain.PinnedShortcut
 import com.algospider.kansolauncher.domain.QuickCommandId
 import com.algospider.kansolauncher.ui.components.AppIconResolver
 import com.algospider.kansolauncher.ui.components.GlassHairline
@@ -46,7 +47,9 @@ internal fun BoxScope.SpotlightResultsContent(
     onAppLongClick: (AppEntry) -> Unit,
     onCommandClick: (QuickCommandId) -> Unit,
     onCopyEvalResult: () -> Unit,
-    onWebSearchClick: () -> Unit
+    onWebSearchClick: () -> Unit,
+    onLaunchPinnedShortcut: (PinnedShortcut, LaunchBounds?) -> Unit = { _, _ -> },
+    onRemovePinnedShortcut: (String) -> Unit = {}
 ) {
     val trimmed = uiState.query.trim()
     val isCommandMode = uiState.isCommandMode
@@ -146,6 +149,23 @@ internal fun BoxScope.SpotlightResultsContent(
                             }
                         )
                         .formationGridItem(gridState, "eval_result", reducedMotion)
+                )
+            }
+        }
+
+        if (uiState.pinnedShortcuts.isNotEmpty() && !isCommandMode && evalResult == null) {
+            item(
+                key = "pinned_shortcuts_strip",
+                span = { GridItemSpan(maxLineSpan) }
+            ) {
+                SpotlightPinnedShortcutsRow(
+                    shortcuts = uiState.pinnedShortcuts,
+                    onShortcutClick = { sc, bounds ->
+                        focusManager.clearFocus(force = true)
+                        keyboard?.hide()
+                        onLaunchPinnedShortcut(sc, bounds)
+                    },
+                    onRemoveShortcut = onRemovePinnedShortcut
                 )
             }
         }

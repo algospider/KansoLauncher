@@ -110,40 +110,17 @@ internal fun MacCurvedDock(
     val latestSmartFriction by rememberUpdatedState(dockSmartFriction)
     val centeredItemState = remember(activeRollerState) {
         derivedStateOf {
-            val layoutInfo = activeRollerState.layoutInfo
-            val visible = layoutInfo.visibleItemsInfo
-            val currentItems = latestDisplayedItems
-            if (visible.isEmpty() || currentItems.isEmpty()) {
-                null
-            } else {
-                val targetCenterInViewport = targetCenterInViewportState.floatValue
-                val closest = visible.minByOrNull { item ->
-                    if (targetCenterInViewport > 0f) {
-                        val visualCenter = (item.offset - layoutInfo.viewportStartOffset) + (item.size / 2f)
-                        abs(visualCenter - targetCenterInViewport)
-                    } else {
-                        val viewportMid = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2f
-                        abs((item.offset + item.size / 2f) - viewportMid)
-                    }
-                }
-                closest?.let { item ->
-                    val dockItem = currentItems.getOrNull(item.index)
-                    if (dockItem != null) {
-                        val displayLabel = when (dockItem) {
-                            is DockItem.App -> dockItem.app.label
-                            is DockItem.Folder -> "${dockItem.folder.name} · ${dockItem.apps.size}"
-                        }
-                        item.index to displayLabel
-                    } else {
-                        null
-                    }
-                }
-            }
+            resolveCenteredDockItem(
+                rollerState = activeRollerState,
+                displayedItems = latestDisplayedItems,
+                targetCenterInViewport = targetCenterInViewportState.floatValue
+            )
         }
     }
     val centeredItemInfo by centeredItemState
     val centeredAppIndex = centeredItemInfo?.first ?: -1
     val centeredAppLabel = centeredItemInfo?.second
+    val centeredOffsetPx = centeredItemInfo?.third ?: 0f
     val latestCenteredIndex by rememberUpdatedState(centeredAppIndex)
     val latestAutoResetting by rememberUpdatedState(isAutoResetting)
 
@@ -164,6 +141,7 @@ internal fun MacCurvedDock(
         homeDefaultIndex = homeDefaultIndex,
         homeResetToken = homeResetToken,
         centeredAppIndex = centeredAppIndex,
+        centeredOffsetPx = centeredOffsetPx,
         centeredItemState = centeredItemState,
         dockUsageWeights = dockUsageWeights,
         dockSmartFriction = dockSmartFriction,

@@ -40,10 +40,11 @@ import androidx.compose.ui.unit.sp
 import com.algospider.kansolauncher.domain.UpdateCheckState
 import com.algospider.kansolauncher.domain.UpdateChecker
 import com.algospider.kansolauncher.ui.components.SettingsGroupCard
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 
 @Composable
 internal fun UpdatesGroupCard(
@@ -162,14 +163,7 @@ internal fun UpdatesGroupCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .liquidGlass(
-                        cornerRadius = 12.dp,
-                        fill = palette.panelFill,
-                        rimGlow = palette.rimGlow.copy(alpha = 0.35f),
-                        borderWidth = 0.7.dp,
-                        highlightStrength = 0.6f,
-                        innerHighlightAlpha = 0.06f
-                    )
+                    .kansoGlass(role = GlassSurfaceRole.Control)
                     .padding(horizontal = 10.dp, vertical = 8.dp)
             )
         }

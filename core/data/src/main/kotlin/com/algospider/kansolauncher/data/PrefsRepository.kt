@@ -11,8 +11,12 @@ import com.algospider.kansolauncher.domain.DockSortMode
 import com.algospider.kansolauncher.domain.FileSortMode
 import com.algospider.kansolauncher.domain.FinderViewMode
 import com.algospider.kansolauncher.domain.GlassThemeMode
+import com.algospider.kansolauncher.domain.HomeDoubleTapAction
+import com.algospider.kansolauncher.domain.HomeSwipeDownAction
+import com.algospider.kansolauncher.domain.IconStyleMode
 import com.algospider.kansolauncher.domain.LauncherPrefs
 import com.algospider.kansolauncher.domain.NoOpUsageStatsGateway
+import com.algospider.kansolauncher.domain.PinnedShortcut
 import com.algospider.kansolauncher.domain.PrefsGateway
 import com.algospider.kansolauncher.domain.UsageStatsGateway
 import kotlinx.coroutines.CoroutineDispatcher
@@ -108,6 +112,16 @@ class PrefsRepository(
             0.04f
         }
 
+        val legacyMonochrome = prefsSp.getBoolean(KEY_MONOCHROME_ICONS, false)
+        val rawIconStyle = prefsSp.getString(KEY_ICON_STYLE, null)
+        val resolvedIconStyle = if (rawIconStyle != null) {
+            IconStyleMode.fromId(rawIconStyle)
+        } else if (legacyMonochrome) {
+            IconStyleMode.CLEAR
+        } else {
+            IconStyleMode.ORIGINAL
+        }
+
         _prefs.value = LauncherPrefs(
             pinnedKeys = pinned,
             hiddenKeys = hidden,
@@ -116,6 +130,11 @@ class PrefsRepository(
             glassBlurEnabled = prefsSp.getBoolean(KEY_BLUR, true),
             scrimStrength = sanitizeUnitFloat(prefsSp.getFloat(KEY_SCRIM, 0.62f), 0.62f, 0f, 0.95f),
             glassTransparency = sanitizeUnitFloat(prefsSp.getFloat(KEY_GLASS_TRANSPARENCY, 0.65f), 0.65f, 0f, 1f),
+            iconPackPackage = prefsSp.getString(KEY_ICON_PACK_PKG, null)?.trim()?.takeIf { it.isNotEmpty() },
+            monochromeIcons = resolvedIconStyle != IconStyleMode.ORIGINAL,
+            iconStyle = resolvedIconStyle,
+            showNotificationBadges = prefsSp.getBoolean(KEY_SHOW_NOTIFICATION_BADGES, true),
+            pinnedShortcuts = decodePinnedShortcuts(prefsSp.getString(KEY_PINNED_SHORTCUTS, null)),
             dockCurveStrength = sanitizeUnitFloat(prefsSp.getFloat(KEY_DOCK_CURVE, 0.65f), 0.65f, -1f, 1f),
             dockCenterZoom = sanitizeUnitFloat(prefsSp.getFloat(KEY_DOCK_CENTER_ZOOM, 1.42f), 1.42f, 1f, 1.65f),
             dockIconScale = sanitizeUnitFloat(prefsSp.getFloat(KEY_DOCK_ICON_SCALE, 1.0f), 1.0f, 0.85f, 1.15f),
@@ -124,6 +143,13 @@ class PrefsRepository(
             showDockSpotlight = prefsSp.getBoolean(KEY_SHOW_DOCK_SPOTLIGHT, true),
             showDockCenterLabel = prefsSp.getBoolean(KEY_SHOW_DOCK_CENTER_LABEL, true),
             showHomeDatePill = prefsSp.getBoolean(KEY_SHOW_HOME_DATE_PILL, true),
+            showHomeMediaPill = prefsSp.getBoolean(KEY_SHOW_HOME_MEDIA_PILL, true),
+            homeDoubleTapAction = HomeDoubleTapAction.fromId(
+                prefsSp.getString(KEY_HOME_DOUBLE_TAP, HomeDoubleTapAction.SETTINGS.id)
+            ),
+            homeSwipeDownAction = HomeSwipeDownAction.fromId(
+                prefsSp.getString(KEY_HOME_SWIPE_DOWN, HomeSwipeDownAction.SPOTLIGHT.id)
+            ),
             dockSortMode = DockSortMode.fromId(prefsSp.getString(KEY_DOCK_SORT_MODE, DockSortMode.SMART.id)),
             dockSmartFriction = prefsSp.getBoolean(KEY_DOCK_SMART_FRICTION, true),
             dockFolders = decodeDockFolders(prefsSp.getString(KEY_DOCK_FOLDERS, null)),
@@ -214,6 +240,12 @@ class PrefsRepository(
                     putBoolean(KEY_BLUR, next.glassBlurEnabled)
                     putFloat(KEY_SCRIM, sanitizeUnitFloat(next.scrimStrength, 0.62f, 0f, 0.95f))
                     putFloat(KEY_GLASS_TRANSPARENCY, sanitizeUnitFloat(next.glassTransparency, 0.65f, 0f, 1f))
+                    if (next.iconPackPackage.isNullOrBlank()) remove(KEY_ICON_PACK_PKG) else putString(KEY_ICON_PACK_PKG, next.iconPackPackage)
+                    val normalizedStyle = next.effectiveIconStyle
+                    putString(KEY_ICON_STYLE, normalizedStyle.id)
+                    putBoolean(KEY_MONOCHROME_ICONS, normalizedStyle != IconStyleMode.ORIGINAL)
+                    putBoolean(KEY_SHOW_NOTIFICATION_BADGES, next.showNotificationBadges)
+                    putString(KEY_PINNED_SHORTCUTS, encodePinnedShortcuts(next.pinnedShortcuts))
                     putFloat(KEY_DOCK_CURVE, sanitizeUnitFloat(next.dockCurveStrength, 0.65f, -1f, 1f))
                     putFloat(KEY_DOCK_CENTER_ZOOM, sanitizeUnitFloat(next.dockCenterZoom, 1.42f, 1f, 1.65f))
                     putFloat(KEY_DOCK_ICON_SCALE, sanitizeUnitFloat(next.dockIconScale, 1.0f, 0.85f, 1.15f))
@@ -222,6 +254,9 @@ class PrefsRepository(
                     putBoolean(KEY_SHOW_DOCK_SPOTLIGHT, next.showDockSpotlight)
                     putBoolean(KEY_SHOW_DOCK_CENTER_LABEL, next.showDockCenterLabel)
                     putBoolean(KEY_SHOW_HOME_DATE_PILL, next.showHomeDatePill)
+                    putBoolean(KEY_SHOW_HOME_MEDIA_PILL, next.showHomeMediaPill)
+                    putString(KEY_HOME_DOUBLE_TAP, next.homeDoubleTapAction.id)
+                    putString(KEY_HOME_SWIPE_DOWN, next.homeSwipeDownAction.id)
                     putString(KEY_DOCK_SORT_MODE, next.dockSortMode.id)
                     putBoolean(KEY_DOCK_SMART_FRICTION, next.dockSmartFriction)
                     putString(KEY_DOCK_FOLDERS, encodeDockFolders(next.dockFolders))
@@ -348,6 +383,43 @@ class PrefsRepository(
         return arr.toString()
     }
 
+    private fun decodePinnedShortcuts(raw: String?): List<PinnedShortcut> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val out = ArrayList<PinnedShortcut>(arr.length())
+            val seen = HashSet<String>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("id").trim()
+                val pkg = obj.optString("pkg").trim()
+                val label = obj.optString("label").trim()
+                val profile = obj.optInt("profile", 0)
+                if (id.isEmpty() || pkg.isEmpty() || label.isEmpty()) continue
+                val sc = PinnedShortcut(id = id, packageName = pkg, shortLabel = label, profileId = profile)
+                if (seen.add(sc.key)) out.add(sc)
+            }
+            out
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    private fun encodePinnedShortcuts(shortcuts: List<PinnedShortcut>): String {
+        val arr = JSONArray()
+        for (sc in shortcuts) {
+            arr.put(
+                JSONObject().apply {
+                    put("id", sc.id)
+                    put("pkg", sc.packageName)
+                    put("label", sc.shortLabel)
+                    put("profile", sc.profileId)
+                }
+            )
+        }
+        return arr.toString()
+    }
+
     private companion object {
         const val PREFS_NAME = "kanso_prefs"
         const val USAGE_PREFS = "kanso_usage"
@@ -359,6 +431,11 @@ class PrefsRepository(
         const val KEY_BLUR = "glass_blur"
         const val KEY_SCRIM = "scrim_strength"
         const val KEY_GLASS_TRANSPARENCY = "glass_transparency"
+        const val KEY_ICON_PACK_PKG = "icon_pack_package"
+        const val KEY_MONOCHROME_ICONS = "monochrome_icons"
+        const val KEY_ICON_STYLE = "icon_style"
+        const val KEY_SHOW_NOTIFICATION_BADGES = "show_notification_badges"
+        const val KEY_PINNED_SHORTCUTS = "pinned_shortcuts_v1"
         const val KEY_DOCK_CURVE = "dock_curve_strength"
         const val KEY_DOCK_CENTER_ZOOM = "dock_center_zoom"
         const val KEY_DOCK_ICON_SCALE = "dock_icon_scale"
@@ -368,6 +445,9 @@ class PrefsRepository(
         const val KEY_SHOW_DOCK_SPOTLIGHT = "show_dock_spotlight"
         const val KEY_SHOW_DOCK_CENTER_LABEL = "show_dock_center_label"
         const val KEY_SHOW_HOME_DATE_PILL = "show_home_date_pill"
+        const val KEY_SHOW_HOME_MEDIA_PILL = "show_home_media_pill"
+        const val KEY_HOME_DOUBLE_TAP = "home_double_tap_action"
+        const val KEY_HOME_SWIPE_DOWN = "home_swipe_down_action"
         const val KEY_DOCK_SORT_MODE = "dock_sort_mode"
         const val KEY_DOCK_SMART_FRICTION = "dock_smart_friction"
         const val KEY_DOCK_FOLDERS = "dock_folders_v1"

@@ -2,11 +2,11 @@ package com.algospider.kansolauncher.system
 
 import android.app.Activity
 import android.app.WallpaperManager
-import android.app.role.RoleManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.LauncherApps
 import android.hardware.camera2.CameraManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -14,11 +14,10 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
+import android.os.UserManager
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
-import androidx.core.net.toUri
 import com.algospider.kansolauncher.domain.AirBridgeStatus
 import com.algospider.kansolauncher.domain.AppUsage
 import com.algospider.kansolauncher.domain.CommandExecResult
@@ -54,6 +53,10 @@ class SystemBridge(
         appContext.getSystemService(ConnectivityManager::class.java)
     private val cameraManager: CameraManager? =
         appContext.getSystemService(CameraManager::class.java)
+    private val launcherApps: LauncherApps? =
+        appContext.getSystemService(LauncherApps::class.java)
+    private val userManager: UserManager? =
+        appContext.getSystemService(UserManager::class.java)
     private val wallpaperManager: WallpaperManager? = try {
         WallpaperManager.getInstance(appContext)
     } catch (_: Throwable) {
@@ -69,15 +72,28 @@ class SystemBridge(
 
     private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var activeProbeJob: Job? = null
+    private var notificationCollectJob: Job? = null
+    private var mediaCollectJob: Job? = null
 
     private var tickReceiverRegistered = false
     private var airBridgeReceiverRegistered = false
     private var networkCallbackRegistered = false
     private var torchCallbackRegistered = false
     private var wallpaperListenerRegistered = false
+    private var profileStateReceiverRegistered = false
     private var registeredBlurWindowManager: WeakReference<WindowManager>? = null
     private var registeredBlurListener: Consumer<Boolean>? = null
     private var activeActivityRef: WeakReference<Activity>? = null
+
+    val currentDecorView: android.view.View?
+        get() = activeActivityRef?.get()?.window?.decorView
+
+    private val profileStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            val (hasPrivate, locked) = PrivateProfileHelper.readState(launcherApps, userManager)
+            _snapshot.update { it.copy(hasPrivateSpace = hasPrivate, isPrivateSpaceLocked = locked) }
+        }
+    }
 
     private val systemTickReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -179,26 +195,12 @@ class SystemBridge(
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
             addAction(Intent.ACTION_BATTERY_CHANGED)
         }
-        tickReceiverRegistered = runCatching {
-            ContextCompat.registerReceiver(appContext, systemTickReceiver, tickFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
-            true
-        }.getOrDefault(false)
-
-        airBridgeReceiverRegistered = runCatching {
-            ContextCompat.registerReceiver(
-                appContext,
-                airBridgeReceiver,
-                IntentFilter(ACTION_AIRBRIDGE_STATUS),
-                ContextCompat.RECEIVER_EXPORTED
-            )
-            true
-        }.getOrDefault(false)
-
+        tickReceiverRegistered = registerReceiverSafely(systemTickReceiver, tickFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        airBridgeReceiverRegistered = registerReceiverSafely(airBridgeReceiver, IntentFilter(ACTION_AIRBRIDGE_STATUS), ContextCompat.RECEIVER_EXPORTED)
         networkCallbackRegistered = runCatching {
             connectivityManager?.registerDefaultNetworkCallback(networkCallback)
             connectivityManager != null
         }.getOrDefault(false)
-
         torchCallbackRegistered = runCatching {
             cameraManager?.let { cm ->
                 hardwareActions.flashCameraId = hardwareActions.resolveFlashCameraId()
@@ -206,19 +208,39 @@ class SystemBridge(
                 true
             } ?: false
         }.getOrDefault(false)
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             registerBlurListenerApi31(activity)
         }
-
         wallpaperListenerRegistered = runCatching {
             wallpaperManager?.addOnColorsChangedListener(wallpaperColorsListener, mainHandler)
             wallpaperManager != null
         }.getOrDefault(false)
-
+        val profileFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_PROFILE_AVAILABLE)
+            addAction(Intent.ACTION_PROFILE_UNAVAILABLE)
+        }
+        profileStateReceiverRegistered = registerReceiverSafely(profileStateReceiver, profileFilter, ContextCompat.RECEIVER_EXPORTED)
         activeProbeJob?.cancel()
         activeProbeJob = sessionScope.launch { probeAirBridge() }
+        if (notificationCollectJob?.isActive != true) {
+            notificationCollectJob = sessionScope.launch {
+                NotificationBadgeStore.summaries.collect { map ->
+                    _snapshot.update { it.copy(activeNotifications = map) }
+                }
+            }
+        }
+        MediaSessionBridge.attach(appContext)
+        if (mediaCollectJob?.isActive != true) {
+            mediaCollectJob = sessionScope.launch {
+                MediaSessionBridge.activeMedia.collect { media ->
+                    _snapshot.update { it.copy(activeMedia = media) }
+                }
+            }
+        }
     }
+
+    private fun registerReceiverSafely(receiver: BroadcastReceiver, filter: IntentFilter, flags: Int): Boolean =
+        runCatching { ContextCompat.registerReceiver(appContext, receiver, filter, flags); true }.getOrDefault(false)
 
     fun stopActiveSession(activity: Activity) {
         val currentOwner = activeActivityRef?.get()
@@ -230,6 +252,11 @@ class SystemBridge(
     private fun stopActiveSessionInternal(activity: Activity) {
         activeProbeJob?.cancel()
         activeProbeJob = null
+        notificationCollectJob?.cancel()
+        notificationCollectJob = null
+        mediaCollectJob?.cancel()
+        mediaCollectJob = null
+        MediaSessionBridge.detach()
 
         if (tickReceiverRegistered) {
             runCatching { appContext.unregisterReceiver(systemTickReceiver) }
@@ -253,6 +280,10 @@ class SystemBridge(
         if (wallpaperListenerRegistered) {
             runCatching { wallpaperManager?.removeOnColorsChangedListener(wallpaperColorsListener) }
             wallpaperListenerRegistered = false
+        }
+        if (profileStateReceiverRegistered) {
+            runCatching { appContext.unregisterReceiver(profileStateReceiver) }
+            profileStateReceiverRegistered = false
         }
     }
 
@@ -298,6 +329,10 @@ class SystemBridge(
         val (wallpaperDarkText, wallpaperPrimaryArgb, wallpaperSecondaryArgb) = runCatching {
             extractWallpaperColorInfo(wallpaperManager?.getWallpaperColors(WallpaperManager.FLAG_SYSTEM))
         }.getOrDefault(Triple(false, null, null))
+        val (hasPrivateSpace, privateSpaceLocked) = PrivateProfileHelper.readState(launcherApps, userManager)
+        NotificationBadgeStore.ensureReboundIfGranted(appContext)
+        MediaSessionBridge.ensureSynced(appContext)
+        val notifGranted = NotificationBadgeStore.isAccessGranted(appContext)
 
         _snapshot.update { prev ->
             val airBridgeStatus = when {
@@ -318,12 +353,17 @@ class SystemBridge(
                 airBridgeInstalled = airBridgeInstalled,
                 airBridgeStatus = airBridgeStatus,
                 isDefaultHome = defaultHome,
+                hasPrivateSpace = hasPrivateSpace,
+                isPrivateSpaceLocked = privateSpaceLocked,
                 crossWindowBlurEnabled = crossWindowBlur,
                 wallpaperSupportsDarkText = wallpaperDarkText,
                 wallpaperPrimaryArgb = wallpaperPrimaryArgb,
                 wallpaperSecondaryArgb = wallpaperSecondaryArgb,
                 hasAllFilesAccess = checkAllFilesAccess(context),
-                hasUsageAccess = usageStatsBridge.hasUsageAccess()
+                hasUsageAccess = usageStatsBridge.hasUsageAccess(),
+                notificationAccessGranted = notifGranted,
+                activeNotifications = NotificationBadgeStore.summaries.value,
+                activeMedia = MediaSessionBridge.activeMedia.value
             )
         }
     }
@@ -357,12 +397,34 @@ class SystemBridge(
         return ok
     }
 
+    override fun togglePrivateSpace(): Boolean {
+        val (ok, locked) = PrivateProfileHelper.toggleQuietMode(launcherApps, userManager)
+        if (ok) {
+            _snapshot.update { it.copy(hasPrivateSpace = true, isPrivateSpaceLocked = locked) }
+        }
+        return ok
+    }
+
+    override fun clearPackageNotifications(packageName: String, profileId: Int): Boolean =
+        NotificationBadgeStore.clearPackage(packageName, profileId)
+
+    override fun requestNotificationAccess(): Boolean =
+        hardwareActions.openNotificationAccessSettings()
+
+    override fun toggleMediaPlayPause(): Boolean = MediaSessionBridge.togglePlayPause()
+    override fun skipMediaNext(): Boolean = MediaSessionBridge.skipToNext()
+    override fun openActiveMediaApp(): Boolean = MediaSessionBridge.openActiveMediaApp(appContext)
+
     override fun executeCommand(id: QuickCommandId): CommandExecResult {
         return hardwareActions.executeCommand(
             id = id,
             currentTorchOn = _snapshot.value.isTorchOn,
+            currentPrivateLocked = _snapshot.value.isPrivateSpaceLocked,
             onToggleTorch = ::toggleTorch,
-            onTorchUnavailable = { _snapshot.update { it.copy(torchAvailable = false, isTorchOn = false) } }
+            onTorchUnavailable = { _snapshot.update { it.copy(torchAvailable = false, isTorchOn = false) } },
+            onTogglePrivateSpace = ::togglePrivateSpace,
+            onToggleMediaPlayPause = ::toggleMediaPlayPause,
+            onSkipMediaNext = ::skipMediaNext
         )
     }
 
@@ -381,45 +443,14 @@ class SystemBridge(
     override fun queryRecentPackageUsage(windowMs: Long): Map<String, AppUsage> =
         usageStatsBridge.queryRecentPackageUsage(windowMs)
 
-    fun createDefaultHomeIntent(): Intent? {
-        runCatching {
-            val rm = appContext.getSystemService(RoleManager::class.java)
-            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
-                return rm.createRequestRoleIntent(RoleManager.ROLE_HOME)
-            }
-        }
-        val settingsIntent = Intent(Settings.ACTION_HOME_SETTINGS)
-        return if (settingsIntent.resolveActivity(appContext.packageManager) != null) settingsIntent else null
-    }
+    fun createDefaultHomeIntent(): Intent? = buildDefaultHomeIntent(appContext)
 
-    fun createAllFilesAccessIntent(): Intent {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val pkgIntent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
-                .setData("package:${appContext.packageName}".toUri())
-            if (pkgIntent.resolveActivity(appContext.packageManager) != null) return pkgIntent
-            val generalIntent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
-            if (generalIntent.resolveActivity(appContext.packageManager) != null) return generalIntent
-        }
-        return Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-            .setData("package:${appContext.packageName}".toUri())
-    }
+    fun createAllFilesAccessIntent(): Intent = buildAllFilesAccessIntent(appContext)
 
     fun createUsageAccessIntent(): Intent = usageStatsBridge.createUsageAccessIntent()
 
-    fun updateActivityWallpaperBlur(activity: Activity, blurPx: Int) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        runCatching {
-            val wm = activity.getSystemService(WindowManager::class.java)
-            val supported = wm?.isCrossWindowBlurEnabled == true
-            val density = activity.resources.displayMetrics.density
-            val scaledRadius = if (supported && blurPx > 0) {
-                (blurPx * density).roundToInt().coerceIn(0, MAX_BLUR_RADIUS_PX)
-            } else {
-                0
-            }
-            activity.window.setBackgroundBlurRadius(scaledRadius)
-        }
-    }
+    fun updateActivityWallpaperBlur(activity: Activity, blurPx: Int) =
+        applyActivityWallpaperBlur(activity, blurPx)
 
     fun hasLocalNetworkPermission(): Boolean = airBridgeProbe.hasLocalNetworkPermission()
 
@@ -431,6 +462,5 @@ class SystemBridge(
         const val AIRBRIDGE_PACKAGE = "com.algospider.airbridge"
         const val ACTION_AIRBRIDGE_STATUS = "com.algospider.airbridge.STATUS_CHANGED"
         const val PERMISSION_ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
-        private const val MAX_BLUR_RADIUS_PX = 64
     }
 }

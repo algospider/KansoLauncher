@@ -8,10 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,18 +23,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.algospider.kansolauncher.domain.AppSortMode
 import com.algospider.kansolauncher.domain.FinderViewMode
+import com.algospider.kansolauncher.domain.HomeDoubleTapAction
+import com.algospider.kansolauncher.domain.HomeSwipeDownAction
 import com.algospider.kansolauncher.domain.LauncherPrefs
-import com.algospider.kansolauncher.domain.SystemSnapshot
 import com.algospider.kansolauncher.ui.components.GlassHairline
 import com.algospider.kansolauncher.ui.components.QuickPresetChip
 import com.algospider.kansolauncher.ui.components.SettingSliderRow
 import com.algospider.kansolauncher.ui.components.SettingToggleRow
 import com.algospider.kansolauncher.ui.components.SettingsGroupCard
-import com.algospider.kansolauncher.ui.components.SystemActionRow
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
-import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.KansoRadii
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -47,7 +44,6 @@ internal fun SettingsSpotlightAndFinderSection(
     prefs: LauncherPrefs,
     onUpdatePrefs: ((LauncherPrefs) -> LauncherPrefs) -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
     SettingsGroupCard(title = "Spotlight & Finder") {
         Text(
@@ -68,13 +64,9 @@ internal fun SettingsSpotlightAndFinderSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .liquidGlass(
-                    cornerRadius = 14.dp,
-                    fill = palette.panelFill,
-                    rimGlow = palette.rimGlow.copy(alpha = 0.45f),
-                    borderWidth = 0.8.dp,
-                    highlightStrength = palette.borderHighlightStrength * 0.8f,
-                    innerHighlightAlpha = palette.innerHighlightAlpha * 0.6f
+                .kansoGlass(
+                    role = GlassSurfaceRole.Control,
+                    cornerRadius = KansoRadii.Input
                 )
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -131,13 +123,9 @@ internal fun SettingsSpotlightAndFinderSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .liquidGlass(
-                    cornerRadius = 14.dp,
-                    fill = palette.panelFill,
-                    rimGlow = palette.rimGlow.copy(alpha = 0.45f),
-                    borderWidth = 0.8.dp,
-                    highlightStrength = palette.borderHighlightStrength * 0.8f,
-                    innerHighlightAlpha = palette.innerHighlightAlpha * 0.6f
+                .kansoGlass(
+                    role = GlassSurfaceRole.Control,
+                    cornerRadius = KansoRadii.Input
                 )
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -181,14 +169,10 @@ internal fun SettingsSpotlightAndFinderSection(
 @Composable
 internal fun SettingsGesturesAndSystemSection(
     prefs: LauncherPrefs,
-    systemSnapshot: SystemSnapshot,
-    onUpdatePrefs: ((LauncherPrefs) -> LauncherPrefs) -> Unit,
-    onRequestDefaultHome: () -> Unit,
-    onRequestUsageAccess: () -> Unit,
-    onOpenSetup: () -> Unit
+    onUpdatePrefs: ((LauncherPrefs) -> LauncherPrefs) -> Unit
 ) {
     val haptics = LocalKansoHaptics.current
-    SettingsGroupCard(title = "Gestures & System") {
+    SettingsGroupCard(title = "Gestures & Motion") {
         SettingToggleRow(
             title = "Date pill on Home",
             subtitle = "Show top-left calendar pill (hide for bare wallpaper + Dock)",
@@ -198,6 +182,59 @@ internal fun SettingsGesturesAndSystemSection(
                 onUpdatePrefs { it.copy(showHomeDatePill = enabled) }
             }
         )
+        SettingToggleRow(
+            title = "Now Playing pill on Home",
+            subtitle = "Show compact media controls when music or podcasts play (uses Notification Access)",
+            checked = prefs.showHomeMediaPill,
+            modifier = Modifier.testTag("settings_home_media_pill"),
+            onCheckedChange = { enabled ->
+                onUpdatePrefs { it.copy(showHomeMediaPill = enabled) }
+            }
+        )
+        GlassHairline()
+        Text(
+            text = "Double-tap Wallpaper",
+            color = GlassTokens.TextPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            HomeDoubleTapAction.entries.forEach { action ->
+                QuickPresetChip(
+                    label = action.label,
+                    selected = prefs.homeDoubleTapAction == action,
+                    modifier = Modifier.weight(1f).testTag("settings_double_tap_${action.id}")
+                ) {
+                    haptics.threshold()
+                    onUpdatePrefs { it.copy(homeDoubleTapAction = action) }
+                }
+            }
+        }
+        Text(
+            text = "Swipe Down on Home",
+            color = GlassTokens.TextPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            HomeSwipeDownAction.entries.forEach { action ->
+                QuickPresetChip(
+                    label = action.label,
+                    selected = prefs.homeSwipeDownAction == action,
+                    modifier = Modifier.weight(1f).testTag("settings_swipe_down_${action.id}")
+                ) {
+                    haptics.threshold()
+                    onUpdatePrefs { it.copy(homeSwipeDownAction = action) }
+                }
+            }
+        }
+        GlassHairline()
         val speedPct = (prefs.animationSpeed.coerceIn(0.35f, 1.50f) * 100f).roundToInt()
         val speedLabel = when {
             prefs.animationSpeed <= 0.50f -> "Slow Cinema"
@@ -252,64 +289,6 @@ internal fun SettingsGesturesAndSystemSection(
             modifier = Modifier.testTag("settings_haptics"),
             onCheckedChange = { enabled ->
                 onUpdatePrefs { it.copy(hapticsEnabled = enabled) }
-            }
-        )
-        if (systemSnapshot.airBridgeInstalled) {
-            SettingToggleRow(
-                title = "Show AirBridge status pill",
-                subtitle = "Live wireless Mac sync pill on Home",
-                checked = prefs.showAirBridgePill,
-                modifier = Modifier.testTag("settings_airbridge_pill"),
-                onCheckedChange = { enabled ->
-                    onUpdatePrefs { it.copy(showAirBridgePill = enabled) }
-                }
-            )
-        }
-        GlassHairline()
-        SystemActionRow(
-            icon = Icons.Rounded.Home,
-            title = "Default Home Launcher",
-            subtitle = if (systemSnapshot.isDefaultHome) {
-                "Active — app shortcuts and quick Home return enabled"
-            } else {
-                "Set Kanso as Home to enable app shortcuts"
-            },
-            actionLabel = if (systemSnapshot.isDefaultHome) "Active" else "Set Home",
-            isActive = systemSnapshot.isDefaultHome,
-            modifier = Modifier.testTag("settings_default_home"),
-            onClick = {
-                haptics.tap()
-                onRequestDefaultHome()
-            }
-        )
-        GlassHairline()
-        SystemActionRow(
-            icon = Icons.Rounded.BarChart,
-            title = "App Usage Ranking Access",
-            subtitle = if (systemSnapshot.hasUsageAccess) {
-                "Active — Dock ranks apps using 14-day Android screen time & launches"
-            } else {
-                "Grant Usage Access so Kanso ranks your most-used apps from across Android"
-            },
-            actionLabel = if (systemSnapshot.hasUsageAccess) "Active" else "Allow",
-            isActive = systemSnapshot.hasUsageAccess,
-            modifier = Modifier.testTag("settings_usage_access"),
-            onClick = {
-                haptics.tap()
-                onRequestUsageAccess()
-            }
-        )
-        GlassHairline()
-        SystemActionRow(
-            icon = Icons.Rounded.AutoAwesome,
-            title = "Welcome & Setup Guide",
-            subtitle = "Review gestures, glass styles, and system permissions",
-            actionLabel = "Open",
-            isActive = false,
-            modifier = Modifier.testTag("settings_replay_setup"),
-            onClick = {
-                haptics.tap()
-                onOpenSetup()
             }
         )
     }

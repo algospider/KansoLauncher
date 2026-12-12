@@ -27,11 +27,8 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -57,11 +53,12 @@ import com.algospider.kansolauncher.domain.SearchEngine
 import com.algospider.kansolauncher.ui.components.AppIconResolver
 import com.algospider.kansolauncher.ui.components.DockFolderMosaicIcon
 import com.algospider.kansolauncher.ui.components.GlassHairline
+import com.algospider.kansolauncher.ui.components.KansoAlertDialog
+import com.algospider.kansolauncher.ui.components.KansoModalSheet
 import com.algospider.kansolauncher.ui.components.SheetActionRow
-import com.algospider.kansolauncher.ui.components.SheetLiquidDragHandle
+import com.algospider.kansolauncher.ui.components.kansoOutlinedTextFieldColors
 import com.algospider.kansolauncher.ui.theme.BindScrollStateBoundaryHaptics
 import com.algospider.kansolauncher.ui.theme.GlassTokens
-import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
@@ -83,7 +80,6 @@ fun FolderActionsSheet(
     onDeleteFolder: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
     val reducedMotion = LocalReducedMotion.current
     val animSpeed = LocalAnimationSpeed.current
@@ -106,12 +102,7 @@ fun FolderActionsSheet(
     var confirmDelete by remember(folder.id) { mutableStateOf(false) }
     var showAddAppsPicker by remember(folder.id) { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = palette.sheetFill,
-        scrimColor = Color.Black.copy(alpha = 0.56f),
-        dragHandle = { SheetLiquidDragHandle(palette.rimGlow) }
-    ) {
+    KansoModalSheet(onDismissRequest = onDismiss) {
         BackHandler(onBack = onDismiss)
         Box(
             modifier = Modifier
@@ -292,16 +283,12 @@ internal fun FolderNameDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
     var text by remember(initialName) { mutableStateOf(initialName) }
     val trimmed = text.trim()
 
-    AlertDialog(
+    KansoAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.sheetFill,
-        titleContentColor = GlassTokens.TextPrimary,
-        textContentColor = GlassTokens.TextSecondary,
         title = { Text(title) },
         text = {
             OutlinedTextField(
@@ -310,14 +297,7 @@ internal fun FolderNameDialog(
                 singleLine = true,
                 label = { Text("Folder name") },
                 placeholder = { Text("e.g. Work, Finance, Social") },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = GlassTokens.Accent,
-                    unfocusedBorderColor = GlassTokens.SpecularTopLeft,
-                    focusedLabelColor = GlassTokens.Accent,
-                    unfocusedLabelColor = GlassTokens.TextSecondary,
-                    focusedTextColor = GlassTokens.TextPrimary,
-                    unfocusedTextColor = GlassTokens.TextPrimary
-                ),
+                colors = kansoOutlinedTextFieldColors(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics { testTagsAsResourceId = true }
@@ -354,13 +334,9 @@ internal fun ConfirmDeleteFolderDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
-    AlertDialog(
+    KansoAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.sheetFill,
-        titleContentColor = GlassTokens.TextPrimary,
-        textContentColor = GlassTokens.TextSecondary,
         title = { Text("Delete \"$folderName\"?") },
         text = {
             Text(

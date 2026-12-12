@@ -6,6 +6,7 @@ import com.algospider.kansolauncher.domain.AppUsage
 import com.algospider.kansolauncher.domain.DockFolder
 import com.algospider.kansolauncher.domain.DockItem
 import com.algospider.kansolauncher.domain.DockSortMode
+import com.algospider.kansolauncher.domain.PinnedShortcut
 import com.algospider.kansolauncher.domain.ProfileType
 import com.algospider.kansolauncher.domain.SearchEngine
 import com.algospider.kansolauncher.domain.SpotlightEvaluator
@@ -288,5 +289,20 @@ class SearchEngineTest {
         assertTrue(zarchiver.key in forF2)
         assertFalse(whatsapp.key in forF2)
         assertFalse(camera.key in forF2)
+    }
+
+    @Test
+    fun typo_tolerant_fuzzy_match_and_pinned_shortcuts() {
+        assertTrue(SearchEngine.matchScore("WhatsApp", "whatapp") > 0)
+        assertTrue(SearchEngine.matchScore("Calculator", "claculator") > 0)
+        assertTrue(SearchEngine.matchScore("WhatsApp", "whatsapp") > SearchEngine.matchScore("WhatsApp", "whatapp"))
+        assertEquals(0, SearchEngine.matchScore("WhatsApp", "zzzz"))
+
+        val shortcuts = listOf(
+            PinnedShortcut(id = "s1", packageName = "com.whatsapp", shortLabel = "Team Group"),
+            PinnedShortcut(id = "s2", packageName = "com.android.chrome", shortLabel = "Hacker News")
+        )
+        assertEquals(listOf("s2"), SearchEngine.searchPinnedShortcuts(shortcuts, "hacker").map { it.id })
+        assertEquals(listOf("s1", "s2"), SearchEngine.searchPinnedShortcuts(shortcuts, "").map { it.id })
     }
 }

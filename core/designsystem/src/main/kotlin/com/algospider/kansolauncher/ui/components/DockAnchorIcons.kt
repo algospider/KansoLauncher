@@ -41,12 +41,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.algospider.kansolauncher.domain.LaunchBounds
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
+import com.algospider.kansolauncher.ui.theme.KansoGlassPhysics
+import com.algospider.kansolauncher.ui.theme.KansoRadii
+import com.algospider.kansolauncher.ui.theme.KansoSquircleShape
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.MotionTokens
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 import com.algospider.kansolauncher.ui.theme.specularBorderBrush
 import kotlin.math.roundToInt
 
@@ -54,10 +58,10 @@ import kotlin.math.roundToInt
 fun FinderDockIcon(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
-    cornerRadius: Dp = 11.dp
+    cornerRadius: Dp = KansoRadii.DockIcon
 ) {
     val palette = LocalAdaptiveGlassPalette.current
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = KansoSquircleShape(cornerRadius)
 
     Box(
         modifier = modifier
@@ -72,9 +76,9 @@ fun FinderDockIcon(
 
             drawRoundRect(
                 brush = Brush.verticalGradient(
-                    0.0f to Color(0xFF5FC0FF),
-                    0.55f to Color(0xFF2B87F3),
-                    1.0f to Color(0xFF155AD0)
+                    0.0f to GlassTokens.FinderFaceBlueTop,
+                    0.55f to GlassTokens.FinderFaceBlueMid,
+                    1.0f to GlassTokens.FinderFaceBlueBottom
                 ),
                 cornerRadius = cr
             )
@@ -92,9 +96,9 @@ fun FinderDockIcon(
             drawPath(
                 path = rightPlane,
                 brush = Brush.verticalGradient(
-                    0.0f to Color(0xFFF3F8FF),
-                    0.55f to Color(0xFFDFECFC),
-                    1.0f to Color(0xFFC2D9F4)
+                    0.0f to GlassTokens.FinderFaceLightTop,
+                    0.55f to GlassTokens.FinderFaceLightMid,
+                    1.0f to GlassTokens.FinderFaceLightBottom
                 )
             )
 
@@ -106,11 +110,11 @@ fun FinderDockIcon(
             }
             drawPath(
                 path = ridgePath,
-                color = Color(0x38082347),
+                color = GlassTokens.FinderFaceRidge,
                 style = Stroke(width = (w * 0.028f).coerceAtLeast(1f), cap = StrokeCap.Round)
             )
 
-            val eyeColor = Color(0xFF0E2644)
+            val eyeColor = GlassTokens.FinderFaceFeature
             val eyeWidth = w * 0.082f
             val eyeHeight = h * 0.165f
             val eyeRadius = CornerRadius(eyeWidth / 2f, eyeWidth / 2f)
@@ -164,22 +168,16 @@ fun FinderDockIcon(
 fun SpotlightDockIcon(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
-    cornerRadius: Dp = 11.dp
+    cornerRadius: Dp = KansoRadii.DockIcon
 ) {
     val palette = LocalAdaptiveGlassPalette.current
 
     Box(
         modifier = modifier
             .size(size)
-            .liquidGlass(
-                cornerRadius = cornerRadius,
-                fill = palette.elevatedFill,
-                secondaryFill = palette.dockFill,
-                rimGlow = palette.rimGlow,
-                borderWidth = 1.dp,
-                highlightStrength = palette.borderHighlightStrength,
-                innerHighlightAlpha = palette.innerHighlightAlpha,
-                clipContent = true
+            .kansoGlass(
+                role = GlassSurfaceRole.DockIcon,
+                cornerRadius = cornerRadius
             ),
         contentAlignment = Alignment.Center
     ) {

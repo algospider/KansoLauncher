@@ -6,8 +6,10 @@ import com.algospider.kansolauncher.domain.AppSortMode
 import com.algospider.kansolauncher.domain.CommandExecResult
 import com.algospider.kansolauncher.domain.LaunchResult
 import com.algospider.kansolauncher.domain.LauncherPrefs
+import com.algospider.kansolauncher.domain.PinnedShortcut
 import com.algospider.kansolauncher.domain.ProfileType
 import com.algospider.kansolauncher.domain.QuickCommandId
+import com.algospider.kansolauncher.domain.SettingsSection
 import com.algospider.kansolauncher.domain.SystemSnapshot
 import com.algospider.kansolauncher.ui.state.LauncherOverlay
 import com.algospider.kansolauncher.ui.state.UiEffect
@@ -160,7 +162,7 @@ class LauncherStateTest {
             assertEquals(0, store.uiState.value.prevQueryLength)
 
             store.onOpenSettings()
-            assertEquals(LauncherOverlay.Settings, store.uiState.value.overlay)
+            assertEquals(LauncherOverlay.Settings(), store.uiState.value.overlay)
             store.onHomeIntent()
             assertEquals(LauncherOverlay.None, store.uiState.value.overlay)
 
@@ -265,7 +267,7 @@ class LauncherStateTest {
             store.openSearch()
             store.onQueryChange(">kanso")
             store.onSubmitSearch()
-            assertEquals(LauncherOverlay.Settings, store.uiState.value.overlay)
+            assertEquals(LauncherOverlay.Settings(), store.uiState.value.overlay)
 
             // 4. Move selection to second matching app and launch
             effects.clear()
@@ -372,4 +374,64 @@ class LauncherStateTest {
         }
     }
 
+    @Test
+    fun pinned_shortcuts_and_private_space_command_update_state() {
+        val sc1 = PinnedShortcut(id = "s1", packageName = "com.android.chrome", shortLabel = "Hacker News")
+        val sc2 = PinnedShortcut(id = "s2", packageName = "com.whatsapp", shortLabel = "Design Group")
+        val prefs = FakePrefsGateway(
+            initialPrefs = LauncherPrefs(pinnedShortcuts = listOf(sc1, sc2)),
+            seeded = true
+        )
+        val catalog = FakeCatalogGateway(initialApps = sampleApps(2), initialLoaded = true)
+        val system = FakeSystemGateway(SystemSnapshot(hasPrivateSpace = true, isPrivateSpaceLocked = false)).apply {
+            commandResultProvider = { id ->
+                if (id == QuickCommandId.PRIVATE_SPACE_TOGGLE) {
+                    CommandExecResult.ToggledPrivateSpace(isLocked = true)
+                } else {
+                    CommandExecResult.Executed
+                }
+            }
+        }
+
+        withStore(prefsGateway = prefs, catalogGateway = catalog, systemGateway = system) { store, effects ->
+            store.openSearch()
+            assertEquals(listOf("s1", "s2"), store.uiState.value.pinnedShortcuts.map { it.id })
+
+            store.onQueryChange("hacker")
+            assertEquals(listOf("s1"), store.uiState.value.pinnedShortcuts.map { it.id })
+
+            store.onLaunchPinnedShortcut(sc1)
+            assertEquals(listOf("s1"), catalog.launchedShortcuts.map { it.id })
+
+            store.onRemovePinnedShortcut(sc2.key)
+            assertEquals(listOf("s1"), store.uiState.value.prefs.pinnedShortcuts.map { it.id })
+
+            store.openSearch()
+            store.onCommandClick(QuickCommandId.PRIVATE_SPACE_TOGGLE)
+            assertTrue(effects.contains(UiEffect.Toast("Private Space locked")))
+        }
+    }
+
+    @Test
+    fun guide_command_and_onOpenSettings_route_to_exact_section() {
+        val system = FakeSystemGateway().apply {
+            commandResultProvider = { id ->
+                when (id) {
+                    QuickCommandId.KANSO_GUIDE -> CommandExecResult.OpenKansoGuide
+                    QuickCommandId.KANSO_SETTINGS -> CommandExecResult.OpenKansoSettings
+                    else -> CommandExecResult.Executed
+                }
+            }
+        }
+        withStore(systemGateway = system) { store, _ ->
+            store.onCommandClick(QuickCommandId.KANSO_GUIDE)
+            assertEquals(LauncherOverlay.Settings(SettingsSection.GUIDE), store.uiState.value.overlay)
+
+            store.onOpenSettings(SettingsSection.PERMISSIONS)
+            assertEquals(LauncherOverlay.Settings(SettingsSection.PERMISSIONS), store.uiState.value.overlay)
+
+            store.onCommandClick(QuickCommandId.KANSO_SETTINGS)
+            assertEquals(LauncherOverlay.Settings(SettingsSection.HUB), store.uiState.value.overlay)
+        }
+    }
 }

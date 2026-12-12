@@ -62,6 +62,12 @@ internal class HardwareActionsBridge(
         }
     }
 
+    fun openNotificationAccessSettings(): Boolean = startFirstResolvableActivity(
+        appContext,
+        NotificationBadgeStore.createSettingsIntent(appContext),
+        Intent(Settings.ACTION_SETTINGS)
+    )
+
     fun openWebSearch(query: String): Boolean {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return false
@@ -93,11 +99,16 @@ internal class HardwareActionsBridge(
     fun executeCommand(
         id: QuickCommandId,
         currentTorchOn: Boolean,
+        currentPrivateLocked: Boolean,
         onToggleTorch: () -> Boolean,
-        onTorchUnavailable: () -> Unit
+        onTorchUnavailable: () -> Unit,
+        onTogglePrivateSpace: () -> Boolean,
+        onToggleMediaPlayPause: () -> Boolean,
+        onSkipMediaNext: () -> Boolean
     ): CommandExecResult {
         return when (id) {
             QuickCommandId.KANSO_SETTINGS -> CommandExecResult.OpenKansoSettings
+            QuickCommandId.KANSO_GUIDE -> CommandExecResult.OpenKansoGuide
             QuickCommandId.DOCK_MANAGER -> CommandExecResult.OpenDockManager
             QuickCommandId.CHECK_UPDATES -> CommandExecResult.CheckForUpdates
             QuickCommandId.FINDER -> CommandExecResult.OpenFinder
@@ -112,6 +123,28 @@ internal class HardwareActionsBridge(
                 } else {
                     CommandExecResult.Failed("Flashlight is in use or unavailable")
                 }
+            }
+            QuickCommandId.PRIVATE_SPACE_TOGGLE -> {
+                if (onTogglePrivateSpace()) {
+                    CommandExecResult.ToggledPrivateSpace(!currentPrivateLocked)
+                } else {
+                    CommandExecResult.Failed("Private Space requires Kanso as default Home on Android 15+")
+                }
+            }
+            QuickCommandId.NOTIFICATION_ACCESS -> {
+                if (openNotificationAccessSettings()) {
+                    CommandExecResult.OpenedNotificationAccess
+                } else {
+                    CommandExecResult.Failed("Unable to open Notification Access settings")
+                }
+            }
+            QuickCommandId.MEDIA_PLAY_PAUSE -> {
+                if (onToggleMediaPlayPause()) CommandExecResult.Executed
+                else CommandExecResult.Failed("No active media player")
+            }
+            QuickCommandId.MEDIA_NEXT -> {
+                if (onSkipMediaNext()) CommandExecResult.Executed
+                else CommandExecResult.Failed("Unable to skip track")
             }
             QuickCommandId.TIMER -> {
                 val launched = startFirstResolvableActivity(

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,17 +60,19 @@ import androidx.compose.ui.unit.dp
 import com.algospider.kansolauncher.domain.AppEntry
 import com.algospider.kansolauncher.domain.AppSortMode
 import com.algospider.kansolauncher.domain.LaunchBounds
+import com.algospider.kansolauncher.domain.PinnedShortcut
 import com.algospider.kansolauncher.domain.QuickCommandId
 import com.algospider.kansolauncher.ui.components.AppIconResolver
 import com.algospider.kansolauncher.ui.components.GlassHairline
 import com.algospider.kansolauncher.ui.state.LauncherUiState
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
-import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.MotionTokens
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -87,13 +90,14 @@ fun SearchScreen(
     onSubmitSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLaunchPinnedShortcut: (PinnedShortcut, LaunchBounds?) -> Unit = { _, _ -> },
+    onRemovePinnedShortcut: (String) -> Unit = {}
 ) {
     val gridState = rememberLazyGridState()
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    val palette = LocalAdaptiveGlassPalette.current
     val reducedMotion = LocalReducedMotion.current
     val animSpeed = LocalAnimationSpeed.current
     val haptics = LocalKansoHaptics.current
@@ -101,28 +105,42 @@ fun SearchScreen(
     val scope = rememberCoroutineScope()
 
     val dismissDragY = remember { Animatable(0f) }
+    var syncDragY by remember { mutableFloatStateOf(0f) }
+    var isDraggingDismiss by remember { mutableStateOf(false) }
+    var dragResetJob by remember { mutableStateOf<Job?>(null) }
     val dismissThresholdPx = remember(density) { with(density) { 80.dp.toPx() } }
     val maxDismissDragPx = remember(density) { with(density) { 170.dp.toPx() } }
     var startedAtTopForGesture by remember { mutableStateOf(false) }
     var crossedDismissHaptic by remember { mutableStateOf(false) }
     var closingFromPull by remember { mutableStateOf(false) }
 
-    fun applyDismissPullDelta(deltaY: Float) {
-        if (closingFromPull) return
-        val next = (dismissDragY.value + deltaY).coerceIn(0f, maxDismissDragPx)
-        scope.launch { dismissDragY.snapTo(next) }
+    fun applyDismissPullDelta(deltaY: Float): Float {
+        if (closingFromPull) return 0f
+        dragResetJob?.cancel()
+        val prev = if (isDraggingDismiss) syncDragY else dismissDragY.value
+        val next = (prev + deltaY).coerceIn(0f, maxDismissDragPx)
+        isDraggingDismiss = true
+        syncDragY = next
         if (!crossedDismissHaptic && next >= dismissThresholdPx) {
             crossedDismissHaptic = true
             haptics.threshold()
         } else if (crossedDismissHaptic && next < dismissThresholdPx * 0.72f) {
             crossedDismissHaptic = false
         }
+        return next - prev
     }
 
     fun finishDismissDrag(velocityY: Float = 0f) {
-        if (closingFromPull || dismissDragY.value <= 0.5f) return
-        val shouldClose = dismissDragY.value >= dismissThresholdPx ||
-            (startedAtTopForGesture && dismissDragY.value > 24f && velocityY >= 700f)
+        val current = if (isDraggingDismiss) syncDragY else dismissDragY.value
+        if (closingFromPull || current <= 0.5f) {
+            isDraggingDismiss = false
+            syncDragY = 0f
+            return
+        }
+        val shouldClose = current >= dismissThresholdPx ||
+            (startedAtTopForGesture && current > 24f && velocityY >= 700f)
+        isDraggingDismiss = false
+        syncDragY = 0f
         if (shouldClose) {
             closingFromPull = true
             if (!crossedDismissHaptic) haptics.threshold()
@@ -131,7 +149,8 @@ fun SearchScreen(
             onClose()
         } else {
             crossedDismissHaptic = false
-            scope.launch {
+            dragResetJob = scope.launch {
+                dismissDragY.snapTo(current)
                 dismissDragY.animateTo(
                     0f,
                     spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium)
@@ -143,12 +162,11 @@ fun SearchScreen(
     val spotlightDismissNestedScroll = remember(dismissThresholdPx, maxDismissDragPx, haptics) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput && dismissDragY.value > 0f) {
+                val activeDrag = if (isDraggingDismiss) syncDragY else dismissDragY.value
+                if (source == NestedScrollSource.UserInput && activeDrag > 0f) {
                     val scaleFactor = 0.78f
-                    val next = (dismissDragY.value + available.y * scaleFactor).coerceIn(0f, maxDismissDragPx)
-                    val consumedY = (next - dismissDragY.value) / scaleFactor
-                    applyDismissPullDelta(available.y * scaleFactor)
-                    return Offset(0f, consumedY)
+                    val applied = applyDismissPullDelta(available.y * scaleFactor)
+                    return Offset(0f, applied / scaleFactor)
                 }
                 return Offset.Zero
             }
@@ -166,7 +184,8 @@ fun SearchScreen(
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (dismissDragY.value > 0f) {
+                val activeDrag = if (isDraggingDismiss) syncDragY else dismissDragY.value
+                if (activeDrag > 0f) {
                     finishDismissDrag(available.y)
                     return available
                 }
@@ -176,8 +195,11 @@ fun SearchScreen(
     }
 
     LaunchedEffect(uiState.searchSessionId, uiState.overlay) {
+        dragResetJob?.cancel()
         closingFromPull = false
         crossedDismissHaptic = false
+        isDraggingDismiss = false
+        syncDragY = 0f
         dismissDragY.snapTo(0f)
     }
 
@@ -249,7 +271,7 @@ fun SearchScreen(
                     .fillMaxWidth()
                     .heightIn(max = maxWindowHeight)
                     .graphicsLayer {
-                        val pullY = dismissDragY.value
+                        val pullY = if (isDraggingDismiss) syncDragY else dismissDragY.value
                         val progress = (pullY / maxDismissDragPx).coerceIn(0f, 1f)
                         translationY = pullY
                         val pullScale = if (reducedMotion) 1f else (1f - 0.04f * progress)
@@ -269,14 +291,7 @@ fun SearchScreen(
                             )
                         }
                     )
-                    .liquidGlass(
-                        cornerRadius = 26.dp,
-                        fill = palette.panelFill,
-                        rimGlow = palette.rimGlow,
-                        borderWidth = 1.dp,
-                        highlightStrength = palette.borderHighlightStrength,
-                        innerHighlightAlpha = palette.innerHighlightAlpha
-                    )
+                    .kansoGlass(role = GlassSurfaceRole.Window)
                     .pointerInput(gridState, dismissThresholdPx, maxDismissDragPx) {
                         awaitEachGesture {
                             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -285,7 +300,8 @@ fun SearchScreen(
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Final)
                                 if (!event.changes.any { it.pressed }) {
-                                    if (dismissDragY.value > 0f && !closingFromPull) {
+                                    val activeDrag = if (isDraggingDismiss) syncDragY else dismissDragY.value
+                                    if (activeDrag > 0f && !closingFromPull) {
                                         finishDismissDrag(0f)
                                     }
                                     break
@@ -411,6 +427,7 @@ fun SearchScreen(
                     ) {
                         val isEverythingEmpty = !isCommandMode &&
                             !showQuickRecents &&
+                            uiState.pinnedShortcuts.isEmpty() &&
                             evalResult == null &&
                             matchedCommands.isEmpty() &&
                             filteredApps.isEmpty() &&
@@ -432,7 +449,9 @@ fun SearchScreen(
                                 onAppLongClick = onAppLongClick,
                                 onCommandClick = onCommandClick,
                                 onCopyEvalResult = onCopyEvalResult,
-                                onWebSearchClick = onWebSearchClick
+                                onWebSearchClick = onWebSearchClick,
+                                onLaunchPinnedShortcut = onLaunchPinnedShortcut,
+                                onRemovePinnedShortcut = onRemovePinnedShortcut
                             )
                         }
                     }

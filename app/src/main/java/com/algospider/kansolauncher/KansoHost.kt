@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -49,13 +50,17 @@ import com.algospider.kansolauncher.ui.state.LauncherOverlay
 import com.algospider.kansolauncher.ui.state.LauncherUiState
 import com.algospider.kansolauncher.ui.state.LauncherViewModel
 import com.algospider.kansolauncher.ui.state.UiEffect
+import com.algospider.kansolauncher.ui.theme.KansoGlassPhysics
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
+import com.algospider.kansolauncher.ui.theme.LocalLiquidState
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.MotionTokens
 import com.algospider.kansolauncher.ui.theme.formationOverlayEnter
 import com.algospider.kansolauncher.ui.theme.formationOverlayExit
+import io.github.fletchmckee.liquid.liquefiable
+import io.github.fletchmckee.liquid.rememberLiquidState
 import kotlinx.coroutines.CancellationException
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -93,7 +98,8 @@ internal fun KansoHost(
     }
 
     val isFinderOpen = uiState.overlay == LauncherOverlay.Finder ||
-        uiState.overlay is LauncherOverlay.FileActions
+        uiState.overlay is LauncherOverlay.FileActions ||
+        uiState.overlay is LauncherOverlay.FileQuickLook
     val isSearchOpen = uiState.overlay == LauncherOverlay.Search ||
         (uiState.overlay as? LauncherOverlay.AppActions)?.fromSearch == true
     val isSetupOpen = uiState.overlay == LauncherOverlay.Setup
@@ -135,8 +141,8 @@ internal fun KansoHost(
         val amoled = uiState.prefs.amoledPureBlack || uiState.prefs.glassTheme == GlassThemeMode.AMOLED
         val blurDp = when {
             amoled || !uiState.prefs.glassBlurEnabled -> 0
-            isSearchOpen || isFinderOpen -> 24
-            uiState.overlay != LauncherOverlay.None -> 18
+            isSearchOpen || isFinderOpen -> KansoGlassPhysics.ACTIVITY_BLUR_WINDOW_DP
+            uiState.overlay != LauncherOverlay.None -> KansoGlassPhysics.ACTIVITY_BLUR_SHEET_DP
             else -> 0
         }
         app.systemBridge.updateActivityWallpaperBlur(activity, blurDp)
@@ -230,10 +236,9 @@ internal fun KansoHost(
             uiState.overlay is LauncherOverlay.DockManager ||
             uiState.overlay is LauncherOverlay.FolderActions ||
             uiState.overlay is LauncherOverlay.AppActions ||
-            uiState.overlay is LauncherOverlay.FileActions
-    ) {
-        viewModel.onDismissOverlay()
-    }
+            uiState.overlay is LauncherOverlay.FileActions ||
+            uiState.overlay is LauncherOverlay.FileQuickLook
+    ) { viewModel.onDismissOverlay() }
 
     val isFloatingCoverOpen = isFinderOpen || isSearchOpen || isSetupOpen
     val amoledActive = uiState.prefs.amoledPureBlack || uiState.prefs.glassTheme == GlassThemeMode.AMOLED
@@ -244,8 +249,8 @@ internal fun KansoHost(
 
     val homeVisibilityAlpha by animateFloatAsState(
         targetValue = when {
-            isFloatingCoverOpen -> 0.56f
-            isModalOpen -> 0.62f
+            isFloatingCoverOpen -> 0.26f
+            isModalOpen -> 0.56f
             else -> 1f
         },
         animationSpec = tween(
@@ -284,6 +289,8 @@ internal fun KansoHost(
         label = "homeShiftY"
     )
 
+    val homeLiquidState = rememberLiquidState()
+    CompositionLocalProvider(LocalLiquidState provides homeLiquidState) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -293,6 +300,7 @@ internal fun KansoHost(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .liquefiable(homeLiquidState)
                 .then(
                     if (isModalOpen) {
                         Modifier
@@ -322,26 +330,19 @@ internal fun KansoHost(
                 )
         ) {
             HomeScreen(
-                uiState = uiState,
-                iconCache = iconCache,
-                onAppClick = viewModel::onAppClick,
-                onAppLongClick = viewModel::onAppLongClick,
-                onOpenDockFolder = viewModel::onOpenDockFolder,
-                onCloseDockFolder = viewModel::onCloseDockFolder,
-                onFolderLongClick = viewModel::onOpenFolderActions,
-                onOpenSearch = viewModel::openSearch,
-                onOpenSettings = viewModel::onOpenSettings,
-                onSwipeDown = { viewModel.openSearch(openKeyboard = true) },
-                onDateClick = viewModel::onDateClick,
-                onAirBridgeClick = viewModel::onAirBridgeClick,
-                onTorchPillClick = viewModel::onTorchPillClick,
-                onDefaultHomeClick = viewModel::onDefaultHomeClick,
+                uiState = uiState, iconCache = iconCache,
+                onAppClick = viewModel::onAppClick, onAppLongClick = viewModel::onAppLongClick,
+                onOpenDockFolder = viewModel::onOpenDockFolder, onCloseDockFolder = viewModel::onCloseDockFolder,
+                onFolderLongClick = viewModel::onOpenFolderActions, onOpenSearch = viewModel::openSearch,
+                onOpenSettings = { dispatchDoubleTap(uiState.prefs.homeDoubleTapAction, viewModel) },
+                onSwipeDown = { dispatchSwipeDown(uiState.prefs.homeSwipeDownAction, viewModel) },
+                onDateClick = viewModel::onDateClick, onAirBridgeClick = viewModel::onAirBridgeClick,
+                onMediaPlayPause = viewModel::onMediaPlayPause, onMediaNext = viewModel::onMediaNext,
+                onMediaAppClick = viewModel::onOpenActiveMediaApp,
+                onTorchPillClick = viewModel::onTorchPillClick, onDefaultHomeClick = viewModel::onDefaultHomeClick,
                 onDismissDefaultHomeHint = viewModel::onDismissDefaultHomeHint,
                 onOpenFinder = { viewModel.openFinder() },
-                onDockCurveChange = { value ->
-                    val clamped = value.coerceIn(-1f, 1f)
-                    viewModel.onUpdatePrefs { it.copy(dockCurveStrength = clamped) }
-                }
+                onDockCurveChange = { v -> viewModel.onUpdatePrefs { it.copy(dockCurveStrength = v.coerceIn(-1f, 1f)) } }
             )
         }
 
@@ -425,8 +426,10 @@ internal fun KansoHost(
                 onCopyEvalResult = viewModel::onCopyEvalResult,
                 onWebSearchClick = viewModel::onWebSearchClick,
                 onSubmitSearch = viewModel::onSubmitSearch,
-                onOpenSettings = viewModel::onOpenSettings,
+                onOpenSettings = { viewModel.onOpenSettings() },
                 onClose = viewModel::closeSearch,
+                onLaunchPinnedShortcut = viewModel::onLaunchPinnedShortcut,
+                onRemovePinnedShortcut = viewModel::onRemovePinnedShortcut,
                 modifier = Modifier.graphicsLayer {
                     val s = 1f - 0.08f * searchBackProgress
                     scaleX = s
@@ -457,14 +460,11 @@ internal fun KansoHost(
             )
         }
     }
+    }
 
     KansoOverlayModals(
-        overlay = uiState.overlay,
-        uiState = uiState,
-        iconCache = iconCache,
-        viewModel = viewModel,
-        onLaunchHomeRole = onLaunchHomeRole,
-        onRequestAllFilesAccess = onRequestAllFilesAccess,
+        overlay = uiState.overlay, uiState = uiState, iconCache = iconCache, viewModel = viewModel,
+        onLaunchHomeRole = onLaunchHomeRole, onRequestAllFilesAccess = onRequestAllFilesAccess,
         onRequestUsageAccess = onRequestUsageAccess
     )
 }

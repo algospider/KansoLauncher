@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.Android
@@ -52,10 +51,16 @@ import androidx.compose.ui.unit.sp
 import com.algospider.kansolauncher.domain.AppEntry
 import com.algospider.kansolauncher.domain.FileItem
 import com.algospider.kansolauncher.domain.FileKind
+import com.algospider.kansolauncher.domain.IconStyleMode
 import com.algospider.kansolauncher.domain.ProfileType
+import com.algospider.kansolauncher.domain.notificationSummaryFor
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
+import com.algospider.kansolauncher.ui.theme.KansoRadii
+import com.algospider.kansolauncher.ui.theme.KansoSquircleShape
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
+import androidx.compose.ui.text.TextStyle
 
 @Composable
 fun AppIconBadge(
@@ -63,32 +68,68 @@ fun AppIconBadge(
     modifier: Modifier = Modifier,
     iconCache: AppIconResolver = LocalAppIconResolver.current,
     size: Dp = 28.dp,
-    cornerRadius: Dp = 7.dp
+    cornerRadius: Dp = 7.dp,
+    allowGlassTile: Boolean = true,
+    showNotificationBadge: Boolean = allowGlassTile
 ) {
     val density = LocalDensity.current
+    val appearanceKey = LocalAppIconAppearanceKey.current
+    val iconStyle = LocalKansoIconStyle.current
+    val palette = LocalAdaptiveGlassPalette.current
+    val notifCount = if (showNotificationBadge) {
+        notificationSummaryFor(app, LocalKansoNotifications.current)?.count ?: 0
+    } else {
+        0
+    }
     val sizePx = remember(size, density) {
         with(density) { size.roundToPx() }.coerceAtLeast(24)
     }
     val iconBitmap by produceState<ImageBitmap?>(
         initialValue = iconCache.getCached(app, sizePx) ?: iconCache.getCached(app),
         key1 = app.key,
-        key2 = sizePx
+        key2 = sizePx,
+        key3 = appearanceKey
     ) {
         value = iconCache.getOrLoadIcon(app, sizePx)
     }
 
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = remember(cornerRadius) { KansoSquircleShape(cornerRadius, smoothing = 0.65f) }
+    val useGlassFrame = allowGlassTile && iconStyle != IconStyleMode.ORIGINAL
+    val clearTileFill = palette.menuBarFill.copy(
+        alpha = (palette.menuBarFill.alpha + 0.08f).coerceIn(0.14f, 0.72f)
+    )
     Box(modifier = modifier.size(size)) {
         val loaded = iconBitmap
         if (loaded != null) {
-            Image(
-                bitmap = loaded,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(shape)
-            )
+            if (useGlassFrame) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .kansoGlass(
+                            role = GlassSurfaceRole.DockIcon,
+                            cornerRadius = cornerRadius,
+                            active = iconStyle == IconStyleMode.TINTED,
+                            fillOverride = if (iconStyle == IconStyleMode.CLEAR) clearTileFill else null
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        bitmap = loaded,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            } else {
+                Image(
+                    bitmap = loaded,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(shape)
+                )
+            }
         } else {
             val monogram = remember(app.label) {
                 app.label.trim().firstOrNull()?.uppercaseChar()?.toString() ?: ""
@@ -96,8 +137,10 @@ fun AppIconBadge(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(shape)
-                    .background(GlassTokens.GlassFillElevated),
+                    .kansoGlass(
+                        role = GlassSurfaceRole.DockIcon,
+                        cornerRadius = cornerRadius
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -109,8 +152,20 @@ fun AppIconBadge(
             }
         }
 
+        if (showNotificationBadge && notifCount > 0) {
+            NotificationBadgeDot(
+                count = notifCount,
+                compact = size < 32.dp,
+                modifier = Modifier.align(Alignment.TopEnd)
+            )
+        }
+
         if (app.profileType != ProfileType.PERSONAL) {
-            val badgeBg = if (app.profileType == ProfileType.WORK) Color(0xFF17314A) else Color(0xFF281D3A)
+            val badgeBg = if (app.profileType == ProfileType.WORK) {
+                GlassTokens.ProfileWorkBg
+            } else {
+                GlassTokens.ProfilePrivateBg
+            }
             val badgeIcon = if (app.profileType == ProfileType.WORK) Icons.Rounded.WorkOutline else Icons.Rounded.Lock
             Box(
                 modifier = Modifier
@@ -160,14 +215,14 @@ fun FinderEntryIcon(
             }
             drawPath(
                 path = tabPath,
-                brush = Brush.verticalGradient(0f to Color(0xFF4CA5EC), 1f to Color(0xFF287BC8))
+                brush = Brush.verticalGradient(0f to GlassTokens.FinderFolderBackTop, 1f to GlassTokens.FinderFolderBackBottom)
             )
 
             drawRoundRect(
                 brush = Brush.verticalGradient(
-                    0f to Color(0xFF83D0FF),
-                    0.55f to Color(0xFF53B2F6),
-                    1f to Color(0xFF2F8BDC)
+                    0f to GlassTokens.FinderFolderFrontTop,
+                    0.55f to GlassTokens.FinderFolderFrontMid,
+                    1f to GlassTokens.FinderFolderFrontBottom
                 ),
                 topLeft = Offset(w * 0.06f, bodyTop),
                 size = Size(w * 0.88f, h * 0.64f),
@@ -183,22 +238,23 @@ fun FinderEntryIcon(
         }
     } else {
         val (tint, icon) = when (item.kind) {
-            FileKind.IMAGE -> Color(0xFF6DD4FF) to Icons.Rounded.Image
-            FileKind.VIDEO -> Color(0xFFFF8E72) to Icons.Rounded.Movie
-            FileKind.AUDIO -> Color(0xFF66E4B4) to Icons.Rounded.AudioFile
-            FileKind.DOCUMENT -> Color(0xFF7CB8FF) to Icons.Rounded.Description
-            FileKind.ARCHIVE -> Color(0xFFFFCA62) to Icons.Rounded.FolderZip
-            FileKind.APK -> Color(0xFF5CE0A8) to Icons.Rounded.Android
-            FileKind.CODE -> Color(0xFFB39DFF) to Icons.Rounded.Code
+            FileKind.IMAGE -> GlassTokens.FileImage to Icons.Rounded.Image
+            FileKind.VIDEO -> GlassTokens.FileVideo to Icons.Rounded.Movie
+            FileKind.AUDIO -> GlassTokens.FileAudio to Icons.Rounded.AudioFile
+            FileKind.DOCUMENT -> GlassTokens.FileDocument to Icons.Rounded.Description
+            FileKind.ARCHIVE -> GlassTokens.FileArchive to Icons.Rounded.FolderZip
+            FileKind.APK -> GlassTokens.FileApk to Icons.Rounded.Android
+            FileKind.CODE -> GlassTokens.FileCode to Icons.Rounded.Code
             FileKind.FOLDER, FileKind.OTHER -> GlassTokens.TextSecondary to Icons.AutoMirrored.Rounded.InsertDriveFile
         }
         val radius = size * 0.26f
+        val fileShape = remember(radius) { KansoSquircleShape(radius, smoothing = 0.65f) }
         Box(
             modifier = modifier
                 .size(size)
-                .clip(RoundedCornerShape(radius))
+                .clip(fileShape)
                 .background(tint.copy(alpha = 0.14f))
-                .border(0.75.dp, tint.copy(alpha = 0.34f), RoundedCornerShape(radius)),
+                .border(0.75.dp, tint.copy(alpha = 0.34f), fileShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -220,55 +276,99 @@ fun DockFolderMosaicIcon(
     cornerRadius: Dp = 13.dp
 ) {
     val palette = LocalAdaptiveGlassPalette.current
+    val notifMap = LocalKansoNotifications.current
+    val folderNotifCount = remember(apps, notifMap) {
+        apps.distinctBy { it.key }.sumOf { notificationSummaryFor(it, notifMap)?.count ?: 0 }
+    }
     val innerPad = (size * 0.1f).coerceIn(3.5.dp, 6.dp)
     val gridGap = (size * 0.06f).coerceIn(2.dp, 3.5.dp)
     val miniSize = ((size - innerPad * 2 - gridGap) / 2f).coerceAtLeast(8.dp)
     val miniCorner = (cornerRadius * 0.36f).coerceIn(3.dp, 5.5.dp)
-    val glassFill = palette.subtlePillFill.copy(
-        alpha = (palette.subtlePillFill.alpha + 0.16f).coerceIn(0.28f, 0.72f)
-    )
-    Box(
-        modifier = modifier
-            .size(size)
-            .liquidGlass(
-                cornerRadius = cornerRadius,
-                fill = glassFill,
-                rimGlow = palette.rimGlow,
-                borderWidth = 0.9.dp,
-                highlightStrength = palette.borderHighlightStrength,
-                innerHighlightAlpha = palette.innerHighlightAlpha,
-                clipContent = true
-            )
-            .padding(innerPad),
-        contentAlignment = Alignment.Center
-    ) {
-        if (apps.isEmpty()) {
-            Icon(
-                imageVector = Icons.Rounded.Folder,
-                contentDescription = null,
-                tint = GlassTokens.TextSecondary,
-                modifier = Modifier.size(size * 0.48f)
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(gridGap)) {
-                for (row in 0 until 2) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(gridGap)) {
-                        for (col in 0 until 2) {
-                            val app = apps.getOrNull(row * 2 + col)
-                            if (app != null) {
-                                AppIconBadge(
-                                    app = app,
-                                    iconCache = iconCache,
-                                    size = miniSize,
-                                    cornerRadius = miniCorner
-                                )
-                            } else {
-                                Spacer(modifier = Modifier.size(miniSize))
+    val dockIconSpec = palette.surfaceSpec(GlassSurfaceRole.DockIcon)
+    val glassFill = dockIconSpec.fill
+    Box(modifier = modifier.size(size)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .kansoGlass(
+                    role = GlassSurfaceRole.DockIcon,
+                    cornerRadius = cornerRadius,
+                    fillOverride = glassFill
+                )
+                .padding(innerPad),
+            contentAlignment = Alignment.Center
+        ) {
+            if (apps.isEmpty()) {
+                Icon(
+                    imageVector = Icons.Rounded.Folder,
+                    contentDescription = null,
+                    tint = GlassTokens.TextSecondary,
+                    modifier = Modifier.size(size * 0.48f)
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(gridGap)) {
+                    for (row in 0 until 2) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(gridGap)) {
+                            for (col in 0 until 2) {
+                                val app = apps.getOrNull(row * 2 + col)
+                                if (app != null) {
+                                    AppIconBadge(
+                                        app = app,
+                                        iconCache = iconCache,
+                                        size = miniSize,
+                                        cornerRadius = miniCorner,
+                                        allowGlassTile = false
+                                    )
+                                } else {
+                                    Spacer(modifier = Modifier.size(miniSize))
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+        if (folderNotifCount > 0) {
+            NotificationBadgeDot(
+                count = folderNotifCount,
+                compact = size < 34.dp,
+                modifier = Modifier.align(Alignment.TopEnd)
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotificationBadgeDot(
+    count: Int,
+    compact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val label = if (count > 99) "99+" else count.toString()
+    if (compact) {
+        Box(
+            modifier = modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(GlassTokens.NotificationBadgeBg)
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .clip(CircleShape)
+                .background(GlassTokens.NotificationBadgeBg)
+                .padding(horizontal = 4.5.dp, vertical = 1.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = TextStyle(
+                    color = GlassTokens.NotificationBadgeText,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                )
+            )
         }
     }
 }

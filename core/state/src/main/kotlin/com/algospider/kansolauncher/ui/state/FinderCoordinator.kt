@@ -3,8 +3,10 @@ package com.algospider.kansolauncher.ui.state
 import com.algospider.kansolauncher.domain.FileActionResult
 import com.algospider.kansolauncher.domain.FileGateway
 import com.algospider.kansolauncher.domain.FileItem
+import com.algospider.kansolauncher.domain.FileKind
 import com.algospider.kansolauncher.domain.FileMutationResult
 import com.algospider.kansolauncher.domain.FileSortMode
+import com.algospider.kansolauncher.domain.FinderEngine
 import com.algospider.kansolauncher.domain.FinderLocation
 import com.algospider.kansolauncher.domain.HapticType
 import kotlinx.coroutines.CoroutineDispatcher
@@ -40,6 +42,7 @@ internal class FinderCoordinator(
     val diskState: StateFlow<FinderDiskState> = _diskState.asStateFlow()
 
     private var finderLoadJob: Job? = null
+    private var previewLoadJob: Job? = null
 
     fun defaultRootPath(): String = fileGateway.defaultRootPath()
 
@@ -48,6 +51,7 @@ internal class FinderCoordinator(
 
     fun cancelLoads() {
         finderLoadJob?.cancel()
+        previewLoadJob?.cancel()
     }
 
     fun loadDirectory(path: String) {
@@ -129,9 +133,38 @@ internal class FinderCoordinator(
             if (chooser) restoreFinderIfActions()
             return
         }
+        val preferQuickLook = !chooser &&
+            (item.kind == FileKind.CODE || FinderEngine.isTextPreviewableName(item.name) || item.kind == FileKind.APK)
+        if (preferQuickLook) {
+            openQuickLook(item)
+            return
+        }
         when (val result = fileGateway.openFile(item.path, chooser = chooser)) {
             is FileActionResult.Opened -> if (chooser) restoreFinderIfActions()
-            is FileActionResult.Failed -> emitEffect(UiEffect.Toast(result.reason))
+            is FileActionResult.Failed -> if (!chooser && FinderEngine.supportsQuickLook(item)) {
+                openQuickLook(item)
+            } else {
+                emitEffect(UiEffect.Toast(result.reason))
+            }
+        }
+    }
+
+    fun openQuickLook(item: FileItem) {
+        emitEffect(UiEffect.Haptic(HapticType.TAP))
+        previewLoadJob?.cancel()
+        internalState.update {
+            it.copy(overlay = LauncherOverlay.FileQuickLook(item = item, preview = null, isLoading = true))
+        }
+        previewLoadJob = scope.launch {
+            val loaded = withContext(ioDispatcher) { fileGateway.loadFilePreview(item) }
+            internalState.update { current ->
+                val active = current.overlay
+                if (active is LauncherOverlay.FileQuickLook && active.item.path == item.path) {
+                    current.copy(overlay = active.copy(preview = loaded, isLoading = false))
+                } else {
+                    current
+                }
+            }
         }
     }
 
@@ -201,7 +234,11 @@ internal class FinderCoordinator(
 
     private fun restoreFinderIfActions() {
         internalState.update { prev ->
-            if (prev.overlay is LauncherOverlay.FileActions) prev.copy(overlay = LauncherOverlay.Finder) else prev
+            if (prev.overlay is LauncherOverlay.FileActions || prev.overlay is LauncherOverlay.FileQuickLook) {
+                prev.copy(overlay = LauncherOverlay.Finder)
+            } else {
+                prev
+            }
         }
     }
 }

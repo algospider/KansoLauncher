@@ -10,6 +10,8 @@ import com.algospider.kansolauncher.domain.AppSortMode
 import com.algospider.kansolauncher.domain.FileItem
 import com.algospider.kansolauncher.domain.FileKind
 import com.algospider.kansolauncher.domain.FileSortMode
+import com.algospider.kansolauncher.domain.FinderEngine
+import com.algospider.kansolauncher.domain.FinderPreview
 import com.algospider.kansolauncher.domain.FinderViewMode
 import com.algospider.kansolauncher.domain.GlassThemeMode
 import com.algospider.kansolauncher.domain.LauncherPrefs
@@ -244,6 +246,18 @@ class FinderStoreTest {
             // Up returns to Home root cleanly
             store.navigateFinderUp()
             assertEquals("/storage/emulated/0", store.uiState.value.finderPath)
+
+            // Quick Look preview on text & capped folder badge formatting
+            val notes = store.uiState.value.finderFiles.first { it.name == "Notes.txt" }
+            assertTrue(FinderEngine.supportsQuickLook(notes))
+            store.onFileItemClick(notes)
+            val quickOverlay = store.uiState.value.overlay as? LauncherOverlay.FileQuickLook
+            assertNotNull(quickOverlay)
+            assertFalse(quickOverlay!!.isLoading)
+            assertEquals("hello kanso", (quickOverlay.preview as? FinderPreview.Text)?.content)
+            store.onDismissOverlay()
+            assertEquals(LauncherOverlay.Finder, store.uiState.value.overlay)
+            assertEquals("100+ items", FinderEngine.formatFolderCount(101))
         }
     }
 

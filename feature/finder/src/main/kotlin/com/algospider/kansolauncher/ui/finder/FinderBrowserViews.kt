@@ -40,9 +40,10 @@ import com.algospider.kansolauncher.domain.FinderEngine
 import com.algospider.kansolauncher.ui.components.FinderEntryIcon
 import com.algospider.kansolauncher.ui.components.GlassHairline
 import com.algospider.kansolauncher.ui.components.rememberPressScale
+import com.algospider.kansolauncher.ui.theme.GlassSurfaceRole
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
-import com.algospider.kansolauncher.ui.theme.liquidGlass
+import com.algospider.kansolauncher.ui.theme.kansoGlass
 import com.algospider.kansolauncher.ui.theme.rememberGlassTextShadow
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -53,19 +54,11 @@ internal fun StorageAccessPromptCard(
     onGrantAccess: () -> Unit,
     onOpenSystemFiles: () -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 10.dp)
-            .liquidGlass(
-                cornerRadius = 16.dp,
-                fill = palette.elevatedFill,
-                rimGlow = GlassTokens.Accent,
-                borderWidth = 0.85.dp,
-                highlightStrength = palette.borderHighlightStrength,
-                innerHighlightAlpha = palette.innerHighlightAlpha * 0.75f
-            )
+            .kansoGlass(role = GlassSurfaceRole.Panel)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -95,14 +88,7 @@ internal fun StorageAccessPromptCard(
             Box(
                 modifier = Modifier
                     .testTag("finder_grant_access_btn")
-                    .liquidGlass(
-                        cornerRadius = 99.dp,
-                        fill = GlassTokens.AccentSubtle,
-                        rimGlow = GlassTokens.Accent,
-                        borderWidth = 0.8.dp,
-                        highlightStrength = 0.9f,
-                        innerHighlightAlpha = 0.12f
-                    )
+                    .kansoGlass(role = GlassSurfaceRole.Pill, active = true)
                     .clickable(role = Role.Button, onClick = onGrantAccess)
                     .padding(horizontal = 12.dp, vertical = 7.dp)
             ) {
@@ -116,14 +102,7 @@ internal fun StorageAccessPromptCard(
             Box(
                 modifier = Modifier
                     .testTag("finder_system_files_btn")
-                    .liquidGlass(
-                        cornerRadius = 99.dp,
-                        fill = palette.subtlePillFill,
-                        rimGlow = palette.rimGlow,
-                        borderWidth = 0.8.dp,
-                        highlightStrength = 0.75f,
-                        innerHighlightAlpha = 0.08f
-                    )
+                    .kansoGlass(role = GlassSurfaceRole.Pill)
                     .clickable(role = Role.Button, onClick = onOpenSystemFiles)
                     .padding(horizontal = 12.dp, vertical = 7.dp)
             ) {
@@ -227,7 +206,7 @@ internal fun FinderFileGridTile(
     val textShadow = rememberGlassTextShadow(0.8f)
     val meta = remember(item, locale) {
         if (item.isDirectory) {
-            item.childCount?.let { if (it == 1) "1 item" else "$it items" } ?: "Folder"
+            FinderEngine.formatFolderCount(item.childCount) ?: "Folder"
         } else {
             FinderEngine.formatFileSize(item.sizeBytes)
         }
@@ -308,14 +287,7 @@ internal fun FinderEmptyDirectoryState(
         if (hasQuery) {
             Box(
                 modifier = Modifier
-                    .liquidGlass(
-                        cornerRadius = 99.dp,
-                        fill = palette.subtlePillFill,
-                        rimGlow = palette.rimGlow,
-                        borderWidth = 0.8.dp,
-                        highlightStrength = 0.8f,
-                        innerHighlightAlpha = 0.1f
-                    )
+                    .kansoGlass(role = GlassSurfaceRole.Pill, active = true)
                     .clickable(role = Role.Button, onClick = onClearQuery)
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
@@ -337,7 +309,6 @@ internal fun FinderUnreadableState(
     onNavigateUp: () -> Unit,
     onOpenSystemFiles: () -> Unit
 ) {
-    val palette = LocalAdaptiveGlassPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -356,14 +327,7 @@ internal fun FinderUnreadableState(
             if (canGoUp) {
                 Box(
                     modifier = Modifier
-                        .liquidGlass(
-                            cornerRadius = 99.dp,
-                            fill = palette.subtlePillFill,
-                            rimGlow = palette.rimGlow,
-                            borderWidth = 0.8.dp,
-                            highlightStrength = 0.8f,
-                            innerHighlightAlpha = 0.1f
-                        )
+                        .kansoGlass(role = GlassSurfaceRole.Pill)
                         .clickable(role = Role.Button, onClick = onNavigateUp)
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
@@ -377,14 +341,7 @@ internal fun FinderUnreadableState(
             }
             Box(
                 modifier = Modifier
-                    .liquidGlass(
-                        cornerRadius = 99.dp,
-                        fill = GlassTokens.AccentSubtle,
-                        rimGlow = GlassTokens.Accent,
-                        borderWidth = 0.8.dp,
-                        highlightStrength = 0.9f,
-                        innerHighlightAlpha = 0.12f
-                    )
+                    .kansoGlass(role = GlassSurfaceRole.Pill, active = true)
                     .clickable(role = Role.Button, onClick = onOpenSystemFiles)
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
@@ -452,7 +409,7 @@ private fun formatItemSubtitle(item: FileItem, locale: Locale): String {
         ""
     }
     val sizeOrCount = if (item.isDirectory) {
-        item.childCount?.let { if (it == 1) "1 item" else "$it items" } ?: "Folder"
+        FinderEngine.formatFolderCount(item.childCount) ?: "Folder"
     } else {
         FinderEngine.formatFileSize(item.sizeBytes)
     }

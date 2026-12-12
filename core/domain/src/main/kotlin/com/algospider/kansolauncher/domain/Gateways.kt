@@ -48,6 +48,7 @@ interface CatalogGateway {
     val hasInitialLoad: StateFlow<Boolean>
     suspend fun refreshCatalog()
     suspend fun resolveDefaultSeedKeys(availableApps: List<AppEntry>): List<String>
+    suspend fun loadInstalledIconPacks(): List<IconPackInfo> = emptyList()
     suspend fun loadShortcutsForApp(entry: AppEntry): List<AppShortcutSummary>
     fun launchApp(entry: AppEntry, sourceBounds: LaunchBounds? = null): LaunchResult
     fun launchShortcut(summary: AppShortcutSummary, sourceBounds: LaunchBounds? = null): LaunchResult
@@ -59,6 +60,12 @@ interface SystemGateway {
     val snapshot: StateFlow<SystemSnapshot>
     suspend fun probeAirBridge()
     fun toggleTorch(): Boolean
+    fun togglePrivateSpace(): Boolean = false
+    fun clearPackageNotifications(packageName: String, profileId: Int = 0): Boolean = false
+    fun requestNotificationAccess(): Boolean = false
+    fun toggleMediaPlayPause(): Boolean = false
+    fun skipMediaNext(): Boolean = false
+    fun openActiveMediaApp(): Boolean = false
     fun executeCommand(id: QuickCommandId): CommandExecResult
     fun openWebSearch(query: String): Boolean
     fun openClockAlarms(): Boolean
@@ -82,6 +89,7 @@ interface FileGateway {
     fun openFile(path: String, chooser: Boolean = false): FileActionResult
     fun shareFile(path: String): FileActionResult
     fun openSystemFiles(path: String? = null): Boolean
+    suspend fun loadFilePreview(item: FileItem): FinderPreview? = null
 }
 
 object NoOpFileGateway : FileGateway {

@@ -16,6 +16,14 @@ object CommandMatcher {
         )
         list.add(
             CommandSpec(
+                id = QuickCommandId.KANSO_GUIDE,
+                title = "> User Guide & Help",
+                subtitle = "Gestures, shortcuts, troubleshooting & quick fixes",
+                keywords = listOf("guide", "help", "manual", "tips", "tutorial", "stuck", "faq", "docs")
+            )
+        )
+        list.add(
+            CommandSpec(
                 id = QuickCommandId.DOCK_MANAGER,
                 title = "> Manage Dock Apps",
                 subtitle = "Reorder pinned icons & rank apps by usage",
@@ -55,6 +63,21 @@ object CommandMatcher {
                     title = "> Flashlight",
                     subtitle = if (snapshot.isTorchOn) "Currently ON — tap to turn off" else "Turn flashlight on",
                     keywords = listOf("torch", "flashlight", "flash", "light")
+                )
+            )
+        }
+        if (snapshot.hasPrivateSpace) {
+            val locked = snapshot.isPrivateSpaceLocked
+            list.add(
+                CommandSpec(
+                    id = QuickCommandId.PRIVATE_SPACE_TOGGLE,
+                    title = if (locked) "> Unlock Private Space" else "> Lock Private Space",
+                    subtitle = if (locked) {
+                        "Authenticate to reveal hidden Private apps"
+                    } else {
+                        "Hide Private Space apps & require auth"
+                    },
+                    keywords = listOf("private", "space", "lock", "unlock", "vault", "hide")
                 )
             )
         }
@@ -157,6 +180,42 @@ object CommandMatcher {
                 title = "> Alarms & Clock",
                 subtitle = "View alarms and world clock",
                 keywords = listOf("alarms", "alarm", "clock", "wake")
+            )
+        )
+        val media = snapshot.activeMedia
+        if (media != null) {
+            val actionTitle = if (media.isPlaying) "> Pause · ${media.title}" else "> Play · ${media.title}"
+            val mediaSub = listOf(media.artist, media.appLabel).filter { it.isNotBlank() }.joinToString(" · ")
+                .ifEmpty { "Active media playback" }
+            list.add(
+                CommandSpec(
+                    id = QuickCommandId.MEDIA_PLAY_PAUSE,
+                    title = actionTitle,
+                    subtitle = mediaSub,
+                    keywords = listOf("media", "music", "play", "pause", "playing", "track", media.appLabel.lowercase(Locale.US))
+                )
+            )
+            list.add(
+                CommandSpec(
+                    id = QuickCommandId.MEDIA_NEXT,
+                    title = "> Next Track",
+                    subtitle = "Skip ahead in ${media.appLabel.ifBlank { "player" }}",
+                    keywords = listOf("next", "skip", "track", "music", "media")
+                )
+            )
+        }
+        val totalNotifications = snapshot.activeNotifications.values.sumOf { it.count }
+        val notifSubtitle = when {
+            !snapshot.notificationAccessGranted -> "Enable Notification Access for live icon badges & previews"
+            totalNotifications > 0 -> "$totalNotifications active across ${snapshot.activeNotifications.size} apps · Manage access"
+            else -> "Live badges enabled · Manage Notification Access"
+        }
+        list.add(
+            CommandSpec(
+                id = QuickCommandId.NOTIFICATION_ACCESS,
+                title = "> Notification Badges",
+                subtitle = notifSubtitle,
+                keywords = listOf("notification", "notifications", "badges", "unread", "alerts")
             )
         )
         list.add(

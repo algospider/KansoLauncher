@@ -12,7 +12,9 @@ import com.algospider.kansolauncher.domain.FileSortMode
 import com.algospider.kansolauncher.domain.FinderViewMode
 import com.algospider.kansolauncher.domain.LaunchBounds
 import com.algospider.kansolauncher.domain.LauncherPrefs
+import com.algospider.kansolauncher.domain.PinnedShortcut
 import com.algospider.kansolauncher.domain.QuickCommandId
+import com.algospider.kansolauncher.domain.SettingsSection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +44,7 @@ class LauncherViewModel(app: KansoApp) : ViewModel() {
     fun onFinderViewModeChange(mode: FinderViewMode) = store.onFinderViewModeChange(mode)
     fun onToggleShowHiddenFiles() = store.onToggleShowHiddenFiles()
     fun onFileItemClick(item: FileItem) = store.onFileItemClick(item)
+    fun onFileQuickLook(item: FileItem) = store.onFileQuickLook(item)
     fun onFileItemLongClick(item: FileItem) = store.onFileItemLongClick(item)
     fun onOpenFileChooser(item: FileItem) = store.onOpenFileChooser(item)
     fun onShareFile(item: FileItem) = store.onShareFile(item)
@@ -62,7 +65,7 @@ class LauncherViewModel(app: KansoApp) : ViewModel() {
     fun onAppClick(app: AppEntry, bounds: LaunchBounds? = null) = store.onAppClick(app, bounds)
     fun onAppLongClick(app: AppEntry) = store.onAppLongClick(app)
     fun onDismissOverlay() = store.onDismissOverlay()
-    fun onOpenSettings() = store.onOpenSettings()
+    fun onOpenSettings(section: SettingsSection = SettingsSection.HUB) = store.onOpenSettings(section)
     fun onOpenDockManager(fromSettings: Boolean = false, initialTab: Int = 0) =
         store.onOpenDockManager(fromSettings, initialTab)
     fun onOpenDockFolder(folderId: String) = store.onOpenDockFolder(folderId)
@@ -76,6 +79,11 @@ class LauncherViewModel(app: KansoApp) : ViewModel() {
     fun onToggleAppInFolder(folderId: String, appKey: String) = store.onToggleAppInFolder(folderId, appKey)
     fun refreshSystemUsage() = store.refreshSystemUsage()
     fun onRequestUsageAccess() = store.onRequestUsageAccess()
+    fun onRequestNotificationAccess() = store.onRequestNotificationAccess()
+    fun onClearAppNotifications(packageName: String, profileId: Int = 0) = store.onClearAppNotifications(packageName, profileId)
+    fun onMediaPlayPause() = store.onMediaPlayPause()
+    fun onMediaNext() = store.onMediaNext()
+    fun onOpenActiveMediaApp() = store.onOpenActiveMediaApp()
     fun onCheckForUpdates() = store.onCheckForUpdates()
     fun onDownloadAndInstallUpdate() = store.onDownloadAndInstallUpdate()
     fun onInstallReadyUpdate() = store.onInstallReadyUpdate()
@@ -93,6 +101,9 @@ class LauncherViewModel(app: KansoApp) : ViewModel() {
     fun onCommandClick(id: QuickCommandId) = store.onCommandClick(id)
     fun onShortcutClick(shortcut: AppShortcutSummary, bounds: LaunchBounds? = null) =
         store.onShortcutClick(shortcut, bounds)
+    fun onLaunchPinnedShortcut(shortcut: PinnedShortcut, bounds: LaunchBounds? = null) =
+        store.onLaunchPinnedShortcut(shortcut, bounds)
+    fun onRemovePinnedShortcut(key: String) = store.onRemovePinnedShortcut(key)
     fun onSubmitSearch() = store.onSubmitSearch()
     fun onWebSearchClick() = store.onWebSearchClick()
     fun onCopyEvalResult() = store.onCopyEvalResult()

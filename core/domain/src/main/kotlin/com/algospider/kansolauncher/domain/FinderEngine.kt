@@ -19,6 +19,33 @@ object FinderEngine {
         "yaml", "yml", "html", "css", "sh", "c", "cpp", "h", "rs", "go", "gradle"
     )
 
+    private val textPreviewExt = setOf(
+        "txt", "md", "csv", "log", "rtf", "ini", "conf", "properties",
+        "kt", "kts", "java", "py", "js", "ts", "tsx", "jsx", "json", "xml",
+        "yaml", "yml", "html", "css", "sh", "c", "cpp", "h", "rs", "go", "gradle"
+    )
+    const val MAX_CHILD_COUNT_SCAN = 100
+
+    fun isTextPreviewableName(name: String): Boolean {
+        val ext = name.substringAfterLast('.', "").lowercase(Locale.US)
+        return ext.isNotEmpty() && ext in textPreviewExt
+    }
+
+    fun supportsQuickLook(item: FileItem): Boolean {
+        if (item.isDirectory) return false
+        return item.kind == FileKind.IMAGE ||
+            item.kind == FileKind.APK ||
+            item.kind == FileKind.CODE ||
+            isTextPreviewableName(item.name)
+    }
+
+    fun formatFolderCount(childCount: Int?): String? = when {
+        childCount == null -> null
+        childCount > MAX_CHILD_COUNT_SCAN -> "${MAX_CHILD_COUNT_SCAN}+ items"
+        childCount == 1 -> "1 item"
+        else -> "$childCount items"
+    }
+
     fun classifyKind(name: String, isDirectory: Boolean): FileKind {
         if (isDirectory) return FileKind.FOLDER
         val dot = name.lastIndexOf('.')
