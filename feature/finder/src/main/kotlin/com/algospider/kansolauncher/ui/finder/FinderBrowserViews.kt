@@ -144,7 +144,8 @@ internal fun FinderFileListRow(
     item: FileItem,
     locale: Locale,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -153,7 +154,7 @@ internal fun FinderFileListRow(
     val subtitle = remember(item, locale) { formatItemSubtitle(item, locale) }
     val textShadow = rememberGlassTextShadow(0.75f)
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -216,7 +217,8 @@ internal fun FinderFileGridTile(
     item: FileItem,
     locale: Locale,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -232,7 +234,7 @@ internal fun FinderFileGridTile(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
                 scaleX = scale

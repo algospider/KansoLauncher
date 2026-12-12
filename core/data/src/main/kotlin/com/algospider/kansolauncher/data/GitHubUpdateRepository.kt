@@ -205,9 +205,9 @@ class GitHubUpdateRepository(
                     @Suppress("DEPRECATION")
                     pm.getPackageInfo(context.packageName, 0)
                 }
-                info.versionName?.trim()?.takeIf { it.isNotEmpty() } ?: "2.2.0"
+                info.versionName?.trim()?.takeIf { it.isNotEmpty() } ?: "2.3.0"
             } catch (_: Throwable) {
-                "2.2.0"
+                "2.3.0"
             }
         }
     }

@@ -1,6 +1,13 @@
 package com.algospider.kansolauncher.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,13 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -38,12 +43,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.algospider.kansolauncher.domain.AppEntry
@@ -55,12 +58,16 @@ import com.algospider.kansolauncher.domain.LauncherPrefs
 import com.algospider.kansolauncher.domain.SearchEngine
 import com.algospider.kansolauncher.domain.SystemSnapshot
 import com.algospider.kansolauncher.ui.components.AppIconResolver
-import com.algospider.kansolauncher.ui.components.QuickPresetChip
 import com.algospider.kansolauncher.ui.components.SheetLiquidDragHandle
 import com.algospider.kansolauncher.ui.components.SystemActionRow
+import com.algospider.kansolauncher.ui.theme.BindLazyListScrollMotionAndHaptics
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
+import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
+import com.algospider.kansolauncher.ui.theme.MotionTokens
+import com.algospider.kansolauncher.ui.theme.formationDirectionalMorph
 import com.algospider.kansolauncher.ui.theme.liquidGlass
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
@@ -87,6 +94,8 @@ fun DockManagerSheet(
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
+    val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
     var searchFilter by remember { mutableStateOf("") }
@@ -177,10 +186,7 @@ fun DockManagerSheet(
                         modifier = Modifier
                             .clip(RoundedCornerShape(99.dp))
                             .background(GlassTokens.AccentSubtle)
-                            .clickable(role = Role.Button) {
-                                haptics.tap()
-                                onDismiss()
-                            }
+                            .clickable(role = Role.Button, onClick = onDismiss)
                             .testTag("dock_manager_done_button")
                             .padding(horizontal = 14.dp, vertical = 6.dp)
                     ) {
@@ -218,117 +224,30 @@ fun DockManagerSheet(
                     )
                 }
 
-                // Segmented tabs: Pinned | Folders | Most Used | All
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .liquidGlass(
-                            cornerRadius = 14.dp,
-                            fill = palette.panelFill,
-                            rimGlow = palette.rimGlow.copy(alpha = 0.45f),
-                            borderWidth = 0.8.dp,
-                            highlightStrength = palette.borderHighlightStrength * 0.8f,
-                            innerHighlightAlpha = palette.innerHighlightAlpha * 0.6f
-                        )
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                DockManagerTabStrip(
+                    selectedTab = selectedTab,
+                    pinnedCount = pinnedApps.size,
+                    foldersCount = prefs.dockFolders.size,
+                    visibleAppsCount = visibleApps.size,
+                    palette = palette,
+                    onSelectTab = { selectedTab = it }
+                )
+
+                DockManagerSortStrip(
+                    activeMode = prefs.dockSortMode,
+                    onSelectMode = { mode -> onUpdatePrefs { it.copy(dockSortMode = mode) } }
+                )
+
+                DockManagerFoldersBanner(
+                    visible = selectedTab == 1,
+                    onNewFolderClick = { showCreateFolderDialog = true }
+                )
+
+                AnimatedVisibility(
+                    visible = selectedTab == 3,
+                    enter = expandVertically() + fadeIn(tween(MotionTokens.scaledMs(170, animSpeed))),
+                    exit = shrinkVertically() + fadeOut(tween(MotionTokens.scaledMs(130, animSpeed)))
                 ) {
-                    val tabs = listOf(
-                        "Pinned (${pinnedApps.size})" to "dock_tab_pinned",
-                        "Folders (${prefs.dockFolders.size})" to "dock_tab_folders",
-                        "Most Used" to "dock_tab_most_used",
-                        "All (${visibleApps.size})" to "dock_tab_all"
-                    )
-                    tabs.forEachIndexed { idx, (label, tag) ->
-                        val selected = selectedTab == idx
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag(tag)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (selected) GlassTokens.AccentSubtle else Color.Transparent)
-                                .clickable(role = Role.Tab) {
-                                    haptics.threshold()
-                                    selectedTab = idx
-                                }
-                                .padding(horizontal = 4.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (selected) GlassTokens.Accent else GlassTokens.TextSecondary,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                style = TextStyle(fontFeatureSettings = "tnum")
-                            )
-                        }
-                    }
-                }
-
-                // Dock Sort Mode quick selector
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    DockSortMode.entries.forEach { mode ->
-                        QuickPresetChip(
-                            label = mode.label,
-                            selected = prefs.dockSortMode == mode,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("dock_mgr_sort_${mode.id}")
-                        ) {
-                            haptics.threshold()
-                            onUpdatePrefs { it.copy(dockSortMode = mode) }
-                        }
-                    }
-                }
-
-                if (selectedTab == 1) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Folders collapse apps cleanly inside your curved Dock",
-                            color = GlassTokens.TextSecondary,
-                            fontSize = 11.5.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(Modifier.size(8.dp))
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(99.dp))
-                                .background(GlassTokens.AccentSubtle)
-                                .clickable(role = Role.Button) {
-                                    haptics.tap()
-                                    showCreateFolderDialog = true
-                                }
-                                .testTag("dock_new_folder_button")
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                tint = GlassTokens.Accent,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "New Folder",
-                                color = GlassTokens.Accent,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-
-                if (selectedTab == 3) {
                     DockSearchBar(
                         query = searchFilter,
                         placeholder = "Filter ${visibleApps.size} apps…",
@@ -341,66 +260,94 @@ fun DockManagerSheet(
                     )
                 }
 
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 180.dp, max = 420.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    when (selectedTab) {
-                        0 -> pinnedDockTabItems(
-                            pinnedApps = pinnedApps,
-                            maxPinned = maxPinned,
-                            usage = usage,
-                            nowMs = nowMs,
-                            iconCache = iconCache,
-                            onMovePinned = onMovePinned,
-                            onPinToggle = onPinToggle
+                AnimatedContent(
+                    targetState = selectedTab,
+                    transitionSpec = {
+                        formationDirectionalMorph(
+                            forward = targetState > initialState,
+                            reducedMotion = reducedMotion,
+                            slideFraction = 0.16f,
+                            speed = animSpeed
                         )
-                        1 -> foldersDockTabItems(
-                            dockFolders = prefs.dockFolders,
-                            visibleAppByKey = visibleAppByKey,
-                            visibleApps = visibleApps,
-                            folderNameByAppKey = folderNameByAppKey,
-                            usage = usage,
-                            nowMs = nowMs,
-                            expandedFolderId = expandedFolderId,
-                            folderMemberFilter = folderMemberFilter,
-                            palette = palette,
-                            iconCache = iconCache,
-                            onToggleExpand = { id ->
-                                haptics.tap()
-                                folderMemberFilter = ""
-                                expandedFolderId = if (expandedFolderId == id) null else id
-                            },
-                            onMemberFilterChange = { folderMemberFilter = it },
-                            onMoveFolder = onMoveFolder,
-                            onRenameClick = { renamingFolder = it },
-                            onDeleteClick = { deletingFolder = it },
-                            onToggleAppInFolder = onToggleAppInFolder
-                        )
-                        2 -> dockAppRankTabItems(
-                            keyPrefix = "used",
-                            apps = mostUsedApps,
-                            showRank = true,
-                            pinnedKeySet = pinnedKeySet,
-                            folderNameByAppKey = folderNameByAppKey,
-                            usage = usage,
-                            nowMs = nowMs,
-                            iconCache = iconCache,
-                            onPinToggle = onPinToggle
-                        )
-                        else -> dockAppRankTabItems(
-                            keyPrefix = "all",
-                            apps = filteredAllApps,
-                            showRank = false,
-                            pinnedKeySet = pinnedKeySet,
-                            folderNameByAppKey = folderNameByAppKey,
-                            usage = usage,
-                            nowMs = nowMs,
-                            iconCache = iconCache,
-                            onPinToggle = onPinToggle
-                        )
+                    },
+                    label = "dockManagerTabMorph"
+                ) { tabIdx ->
+                    val tabListState = remember(tabIdx) { LazyListState() }
+                    BindLazyListScrollMotionAndHaptics(state = tabListState)
+                    LazyColumn(
+                        state = tabListState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 180.dp, max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        when (tabIdx) {
+                            0 -> pinnedDockTabItems(
+                                pinnedApps = pinnedApps,
+                                maxPinned = maxPinned,
+                                usage = usage,
+                                nowMs = nowMs,
+                                iconCache = iconCache,
+                                listState = tabListState,
+                                reducedMotion = reducedMotion,
+                                animSpeed = animSpeed,
+                                onMovePinned = onMovePinned,
+                                onPinToggle = onPinToggle
+                            )
+                            1 -> foldersDockTabItems(
+                                dockFolders = prefs.dockFolders,
+                                visibleAppByKey = visibleAppByKey,
+                                visibleApps = visibleApps,
+                                usage = usage,
+                                nowMs = nowMs,
+                                expandedFolderId = expandedFolderId,
+                                folderMemberFilter = folderMemberFilter,
+                                palette = palette,
+                                iconCache = iconCache,
+                                listState = tabListState,
+                                reducedMotion = reducedMotion,
+                                animSpeed = animSpeed,
+                                onToggleExpand = { id ->
+                                    val expanding = expandedFolderId != id
+                                    if (expanding) haptics.morphExpand() else haptics.morphCollapse()
+                                    folderMemberFilter = ""
+                                    expandedFolderId = if (expanding) id else null
+                                },
+                                onMemberFilterChange = { folderMemberFilter = it },
+                                onMoveFolder = onMoveFolder,
+                                onRenameClick = { renamingFolder = it },
+                                onDeleteClick = { deletingFolder = it },
+                                onToggleAppInFolder = onToggleAppInFolder
+                            )
+                            2 -> dockAppRankTabItems(
+                                keyPrefix = "used",
+                                apps = mostUsedApps,
+                                showRank = true,
+                                pinnedKeySet = pinnedKeySet,
+                                folderNameByAppKey = folderNameByAppKey,
+                                usage = usage,
+                                nowMs = nowMs,
+                                iconCache = iconCache,
+                                listState = tabListState,
+                                reducedMotion = reducedMotion,
+                                animSpeed = animSpeed,
+                                onPinToggle = onPinToggle
+                            )
+                            else -> dockAppRankTabItems(
+                                keyPrefix = "all",
+                                apps = filteredAllApps,
+                                showRank = false,
+                                pinnedKeySet = pinnedKeySet,
+                                folderNameByAppKey = folderNameByAppKey,
+                                usage = usage,
+                                nowMs = nowMs,
+                                iconCache = iconCache,
+                                listState = tabListState,
+                                reducedMotion = reducedMotion,
+                                animSpeed = animSpeed,
+                                onPinToggle = onPinToggle
+                            )
+                        }
                     }
                 }
             }

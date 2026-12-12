@@ -10,6 +10,7 @@ import com.algospider.kansolauncher.domain.ProfileType
 import com.algospider.kansolauncher.domain.SearchEngine
 import com.algospider.kansolauncher.domain.SpotlightEvaluator
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -264,5 +265,28 @@ class SearchEngineTest {
         )
         assertTrue((weights["folder:f_social"] ?: 0f) >= 0.75f)
         assertEquals(0f, weights[zarchiver.key] ?: -1f, 0.001f)
+    }
+
+    @Test
+    fun folder_picker_excludes_apps_already_assigned_to_other_folders() {
+        val airBridge = sampleApps[0]
+        val calc = sampleApps[1]
+        val camera = sampleApps[2]
+        val whatsapp = sampleApps[3]
+        val zarchiver = sampleApps[4]
+        val f1 = DockFolder(id = "f1", name = "Social", appKeys = listOf(whatsapp.key, camera.key))
+        val f2 = DockFolder(id = "f2", name = "Tools", appKeys = listOf(calc.key))
+
+        val forF2 = SearchEngine.availableAppsForFolderPicker(
+            visibleApps = sampleApps,
+            targetFolder = f2,
+            allFolders = listOf(f1, f2)
+        ).map { it.key }
+
+        assertTrue(calc.key in forF2)
+        assertTrue(airBridge.key in forF2)
+        assertTrue(zarchiver.key in forF2)
+        assertFalse(whatsapp.key in forF2)
+        assertFalse(camera.key in forF2)
     }
 }

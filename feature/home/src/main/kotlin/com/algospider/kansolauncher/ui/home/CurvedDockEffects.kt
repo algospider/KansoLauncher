@@ -5,7 +5,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import com.algospider.kansolauncher.domain.DockItem
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
@@ -43,19 +46,12 @@ internal fun BindCurvedDockEffects(
     val latestSmartFriction by rememberUpdatedState(dockSmartFriction)
     val latestAutoResetting by rememberUpdatedState(isAutoResetting)
 
-    LaunchedEffect(activeFolderId, displayedItems.size, homeDefaultIndex) {
+    LaunchedEffect(activeFolderId) {
         if (activeFolderId != lastActiveFolderId) {
-            onLastActiveFolderIdChange(activeFolderId)
-            onHasUserScrolledChange(false)
-            if (displayedItems.isNotEmpty()) {
-                snapshotFlow { rollerState.layoutInfo.visibleItemsInfo.isNotEmpty() }.first { it }
-                onAutoResettingChange(true)
-                try {
-                    rollerState.scrollToItem(homeDefaultIndex)
-                } finally {
-                    onAutoResettingChange(false)
-                }
+            if (lastActiveFolderId != null || activeFolderId != null) {
+                if (activeFolderId != null) haptics.morphExpand() else haptics.morphCollapse()
             }
+            onLastActiveFolderIdChange(activeFolderId)
         }
     }
 
@@ -100,23 +96,38 @@ internal fun BindCurvedDockEffects(
 
     LaunchedEffect(rollerState, haptics) {
         var lastTickIndex = -1
-        snapshotFlow { Triple(rollerState.isScrollInProgress, latestAutoResetting, centeredItemState.value?.first ?: -1) }
+        var wasCanBack = false
+        var wasCanFwd = false
+        snapshotFlow {
+            Triple(
+                rollerState.isScrollInProgress to latestAutoResetting,
+                centeredItemState.value?.first ?: -1,
+                rollerState.canScrollBackward to rollerState.canScrollForward
+            )
+        }
             .distinctUntilChanged()
-            .collect { (scrolling, resetting, idx) ->
+            .collect { (flags, idx, bounds) ->
+                val (scrolling, resetting) = flags
+                val (canBack, canFwd) = bounds
                 if (scrolling && !resetting && idx >= 0) {
-                    if (lastTickIndex != -1 && lastTickIndex != idx) {
+                    val boundaryHit = (wasCanBack && !canBack) || (wasCanFwd && !canFwd)
+                    if (boundaryHit) {
+                        haptics.boundaryThud()
+                    } else if (lastTickIndex != -1 && lastTickIndex != idx) {
                         val centeredKey = latestDisplayedItems.getOrNull(idx)?.key
                         val weight = latestDockUsageWeights[centeredKey] ?: 0f
                         if (latestSmartFriction && weight >= 0.45f) {
-                            haptics.threshold()
+                            haptics.scrollDetent(strong = true)
                         } else {
-                            haptics.wheelTick()
+                            haptics.scrollDetent(strong = false)
                         }
                     }
                     lastTickIndex = idx
                 } else if (!scrolling) {
                     lastTickIndex = idx
                 }
+                wasCanBack = canBack
+                wasCanFwd = canFwd
             }
     }
 

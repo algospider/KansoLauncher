@@ -1,6 +1,12 @@
 package com.algospider.kansolauncher
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import com.algospider.kansolauncher.ui.components.AppIconResolver
 import com.algospider.kansolauncher.ui.finder.FileActionsSheet
 import com.algospider.kansolauncher.ui.settings.AppActionsSheet
@@ -10,6 +16,29 @@ import com.algospider.kansolauncher.ui.settings.SettingsSheet
 import com.algospider.kansolauncher.ui.state.LauncherOverlay
 import com.algospider.kansolauncher.ui.state.LauncherUiState
 import com.algospider.kansolauncher.ui.state.LauncherViewModel
+import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
+
+@Composable
+internal fun BindOverlayTransitionHaptics(overlay: LauncherOverlay) {
+    val currentHaptics by rememberUpdatedState(LocalKansoHaptics.current)
+    var previousOverlay by remember { mutableStateOf(overlay) }
+    LaunchedEffect(overlay) {
+        if (previousOverlay != overlay) {
+            when {
+                previousOverlay == LauncherOverlay.None && overlay != LauncherOverlay.None -> {
+                    currentHaptics.morphExpand()
+                }
+                previousOverlay != LauncherOverlay.None && overlay == LauncherOverlay.None -> {
+                    currentHaptics.morphCollapse()
+                }
+                else -> {
+                    currentHaptics.mechanicalDetent()
+                }
+            }
+            previousOverlay = overlay
+        }
+    }
+}
 
 @Composable
 internal fun KansoOverlayModals(
@@ -88,6 +117,7 @@ internal fun KansoOverlayModals(
             if (folder != null) {
                 FolderActionsSheet(
                     folder = folder,
+                    allFolders = uiState.prefs.dockFolders,
                     allApps = uiState.allApps,
                     hiddenKeys = uiState.prefs.hiddenKeys,
                     usage = uiState.usage,

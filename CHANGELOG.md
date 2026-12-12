@@ -2,6 +2,14 @@
 
 All notable changes to **Kanso Launcher** follow [Semantic Versioning](https://semver.org/).
 
+## [2.3.0] - 2026-12-12
+
+### Formation Motion, Speed Control & Calibrated Mechanical LRA Haptics
+- **Formation-Inspired Motion Choreography (`FormationMotion`, `MotionTokens`):** Unified disappearing-to-reappearing transformation transitions across Home, Curved Dock folders, Finder breadcrumbs/directory navigation (`FinderDirectoryPane`), Spotlight commands, Settings portals, and Setup sheets using hardware-composited scale, slide, elevation, and container transforms.
+- **Global Animation Speed Controller:** Added persistent `animationSpeed` (`35%..150%`, defaulting to `65%` Mechanical cadence) with quadratic spring stiffness + tween duration scaling (`LocalAnimationSpeed`), plus **Slow 40%**, **Mechanical 65%**, and **Crisp 115%** quick presets and a continuous slider in Settings -> Gestures & System.
+- **Hardware-Calibrated LRA Haptics (`KansoHaptics`):** Switched Dock wheel detents, curve handles, sliders, scrubbers, boundaries, and morph portals to Android `VibrationEffect.Composition` primitives tuned for modern linear resonant actuators (`PRIMITIVE_CLICK`, `PRIMITIVE_LOW_TICK`, `PRIMITIVE_TICK`), eliminated double-fired pre-overlay clicks and same-frame boundary cancellations, and removed generic vertical list scroll spam.
+- **Exclusive Dock Folder Membership:** Filtered Dock folder app pickers (`DockFolderManagerRow`, `FolderActionsSheet`) via `SearchEngine.availableAppsForFolderPicker` so apps already inside one folder do not appear in other folders' Add lists while remaining manageable from their own folder or `AppActionsSheet`.
+
 ## [2.2.0] - 2026-12-12
 
 ### Play Protect Security Hardening & Sideload Fix

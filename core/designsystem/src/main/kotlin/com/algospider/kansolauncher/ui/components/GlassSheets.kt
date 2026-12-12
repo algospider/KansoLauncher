@@ -1,7 +1,10 @@
 package com.algospider.kansolauncher.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -39,7 +43,9 @@ import com.algospider.kansolauncher.domain.AppUsage
 import com.algospider.kansolauncher.domain.ProfileType
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
+import com.algospider.kansolauncher.ui.theme.MotionTokens
 import com.algospider.kansolauncher.ui.theme.liquidGlass
 import kotlin.math.roundToInt
 
@@ -114,11 +120,22 @@ fun SheetActionRow(
     showDivider: Boolean = true,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interactionSource)
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(10.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
             .padding(vertical = 13.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -229,7 +246,7 @@ fun SettingToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = { next ->
-                haptics.threshold()
+                haptics.mechanicalDetent()
                 onCheckedChange(next)
             },
             colors = SwitchDefaults.colors(
@@ -277,10 +294,10 @@ fun SettingSliderRow(
                 val bucket = (((clamped - valueRange.start) / span) * hapticBuckets).roundToInt()
                 if (bucket != lastBucket) {
                     lastBucket = bucket
-                    if (bucket == 0 || bucket == hapticBuckets || bucket == hapticBuckets / 2) {
-                        haptics.threshold()
-                    } else {
-                        haptics.tick()
+                    when (bucket) {
+                        0, hapticBuckets -> haptics.boundaryThud()
+                        hapticBuckets / 2 -> haptics.mechanicalDetent()
+                        else -> haptics.scrollDetent(strong = false)
                     }
                 }
                 onValueChange(clamped)
@@ -303,17 +320,40 @@ fun QuickPresetChip(
     onClick: () -> Unit
 ) {
     val palette = LocalAdaptiveGlassPalette.current
+    val animSpeed = LocalAnimationSpeed.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interactionSource)
+    val chipMs = MotionTokens.scaledMs(150, animSpeed)
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) GlassTokens.AccentSubtle else palette.panelFill,
+        animationSpec = tween(chipMs),
+        label = "chipBg"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (selected) GlassTokens.Accent else GlassTokens.TextSecondary,
+        animationSpec = tween(chipMs),
+        label = "chipText"
+    )
     Box(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) GlassTokens.AccentSubtle else palette.panelFill)
-            .clickable(role = Role.Button, onClick = onClick)
+            .background(bgColor)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
             .padding(horizontal = 8.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            color = if (selected) GlassTokens.Accent else GlassTokens.TextSecondary,
+            color = textColor,
             fontSize = 11.5.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,

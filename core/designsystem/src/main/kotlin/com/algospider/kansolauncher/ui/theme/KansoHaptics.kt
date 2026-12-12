@@ -54,7 +54,67 @@ class KansoHaptics(
         supportsPredefinedEffect(VibrationEffect.EFFECT_DOUBLE_CLICK)
     }
 
+    private val supportsScrollPrimitives: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> checkPrimitivesSupported {
+                it.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK)
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> checkPrimitivesSupported {
+                it.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK)
+            }
+            else -> false
+        }
+    }
+
+    private val supportsStrongWheelCog: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            checkPrimitivesSupported {
+                it.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK)
+            }
+        } else {
+            false
+        }
+    }
+
+    private val supportsDetentPrimitives: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            checkPrimitivesSupported {
+                it.areAllPrimitivesSupported(
+                    VibrationEffect.Composition.PRIMITIVE_TICK,
+                    VibrationEffect.Composition.PRIMITIVE_CLICK
+                )
+            }
+        } else {
+            false
+        }
+    }
+
+    private val supportsBoundaryStopPrimitives: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> checkPrimitivesSupported {
+                it.areAllPrimitivesSupported(
+                    VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
+                    VibrationEffect.Composition.PRIMITIVE_CLICK
+                )
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> checkPrimitivesSupported {
+                it.areAllPrimitivesSupported(
+                    VibrationEffect.Composition.PRIMITIVE_TICK,
+                    VibrationEffect.Composition.PRIMITIVE_CLICK
+                )
+            }
+            else -> false
+        }
+    }
+
+    private val supportsMorphLatchPrimitives: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        supportsDetentPrimitives && supportsBoundaryStopPrimitives
+    }
+
     private var lastTickAtMs: Long = 0L
+    private var lastScrollDetentAtMs: Long = 0L
+    private var lastBoundaryAtMs: Long = 0L
+    private var lastMorphAtMs: Long = 0L
 
     fun tap() {
         performEffect(
@@ -86,6 +146,143 @@ class KansoHaptics(
             fallbackConstant = HapticFeedbackConstants.KEYBOARD_TAP,
             minIntervalMs = 30L
         )
+    }
+
+    fun scrollDetent(strong: Boolean = false) {
+        if (!enabled || view == null) return
+        val now = SystemClock.uptimeMillis()
+        // Calibrated 56ms gate keeps each ~38ms single-primitive LRA pulse atomic without HAL overlap
+        if (now - lastScrollDetentAtMs < 56L) return
+        if (now - lastBoundaryAtMs < 64L || now - lastMorphAtMs < 64L) return
+        lastScrollDetentAtMs = now
+        val vib = vibrator
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && vib != null) {
+            if (strong && supportsStrongWheelCog) {
+                try {
+                    val comp = VibrationEffect.startComposition()
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.54f)
+                        .compose()
+                    vibrateWithTouchAttributes(vib, comp)
+                    return
+                } catch (_: Throwable) {
+                }
+            } else if (supportsScrollPrimitives) {
+                try {
+                    val primitiveId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+                    } else {
+                        VibrationEffect.Composition.PRIMITIVE_TICK
+                    }
+                    val comp = VibrationEffect.startComposition()
+                        .addPrimitive(primitiveId, if (strong) 0.56f else 0.36f)
+                        .compose()
+                    vibrateWithTouchAttributes(vib, comp)
+                    return
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        wheelTick()
+    }
+
+    fun boundaryThud() {
+        if (!enabled || view == null) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastBoundaryAtMs < 260L) return
+        lastBoundaryAtMs = now
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && supportsBoundaryStopPrimitives) {
+            val vib = vibrator
+            if (vib != null) {
+                try {
+                    // Tight ~56ms machined stop calibrated for LRA without 300ms thud overlap
+                    val leadId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+                    } else {
+                        VibrationEffect.Composition.PRIMITIVE_TICK
+                    }
+                    val comp = VibrationEffect.startComposition()
+                        .addPrimitive(leadId, 0.76f)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.50f, 16)
+                        .compose()
+                    vibrateWithTouchAttributes(vib, comp)
+                    return
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        threshold()
+    }
+
+    fun morphExpand() {
+        if (!enabled || view == null) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastMorphAtMs < 85L) return
+        lastMorphAtMs = now
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && supportsMorphLatchPrimitives) {
+            val vib = vibrator
+            if (vib != null) {
+                try {
+                    // Two-stage ~58ms mechanical shutter unlatch (sharp metallic click lock)
+                    val comp = VibrationEffect.startComposition()
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.42f)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.68f, 18)
+                        .compose()
+                    vibrateWithTouchAttributes(vib, comp)
+                    return
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        threshold()
+    }
+
+    fun morphCollapse() {
+        if (!enabled || view == null) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastMorphAtMs < 85L) return
+        lastMorphAtMs = now
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && supportsMorphLatchPrimitives) {
+            val vib = vibrator
+            if (vib != null) {
+                try {
+                    val settleId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+                    } else {
+                        VibrationEffect.Composition.PRIMITIVE_TICK
+                    }
+                    val comp = VibrationEffect.startComposition()
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.48f)
+                        .addPrimitive(settleId, 0.44f, 16)
+                        .compose()
+                    vibrateWithTouchAttributes(vib, comp)
+                    return
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        tick()
+    }
+
+    fun mechanicalDetent() {
+        if (!enabled || view == null) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastTickAtMs < 36L) return
+        lastTickAtMs = now
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && supportsDetentPrimitives) {
+            val vib = vibrator
+            if (vib != null) {
+                try {
+                    val comp = VibrationEffect.startComposition()
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.42f)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.30f, 10)
+                        .compose()
+                    vibrateWithTouchAttributes(vib, comp)
+                    return
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        threshold()
     }
 
     fun longPress() {
@@ -137,6 +334,16 @@ class KansoHaptics(
         }
     }
 
+    private inline fun checkPrimitivesSupported(crossinline predicate: (Vibrator) -> Boolean): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val vib = vibrator ?: return false
+        return try {
+            predicate(vib)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     private fun performEffect(
         predefinedId: Int?,
         fallbackConstant: Int,
@@ -154,20 +361,7 @@ class KansoHaptics(
         if (predefinedId != null && vib != null) {
             try {
                 val effect = VibrationEffect.createPredefined(predefinedId)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    val attrs = VibrationAttributes.Builder()
-                        .setUsage(VibrationAttributes.USAGE_TOUCH)
-                        .build()
-                    vib.vibrate(effect, attrs)
-                } else {
-                    @Suppress("DEPRECATION")
-                    val attrs = AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                    @Suppress("DEPRECATION")
-                    vib.vibrate(effect, attrs)
-                }
+                vibrateWithTouchAttributes(vib, effect)
                 return
             } catch (_: Throwable) {
                 // Fall back to view haptic constants cleanly if Vibrator fails
@@ -175,6 +369,23 @@ class KansoHaptics(
         }
 
         view.performHapticFeedback(fallbackConstant)
+    }
+
+    private fun vibrateWithTouchAttributes(vib: Vibrator, effect: VibrationEffect) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val attrs = VibrationAttributes.Builder()
+                .setUsage(VibrationAttributes.USAGE_TOUCH)
+                .build()
+            vib.vibrate(effect, attrs)
+        } else {
+            @Suppress("DEPRECATION")
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            @Suppress("DEPRECATION")
+            vib.vibrate(effect, attrs)
+        }
     }
 }
 

@@ -9,26 +9,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -42,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -61,8 +50,10 @@ import com.algospider.kansolauncher.ui.components.GlassVerticalHairline
 import com.algospider.kansolauncher.ui.state.LauncherUiState
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
+import com.algospider.kansolauncher.ui.theme.MotionTokens
 import com.algospider.kansolauncher.ui.theme.liquidGlass
 
 @Composable
@@ -85,6 +76,7 @@ fun FinderScreen(
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val filterFocusRequester = remember { FocusRequester() }
@@ -141,7 +133,10 @@ fun FinderScreen(
                             Modifier
                         } else {
                             Modifier.animateContentSize(
-                                spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium)
+                                spring(
+                                    dampingRatio = 0.88f,
+                                    stiffness = MotionTokens.scaledStiffness(340f, animSpeed)
+                                )
                             )
                         }
                     )
@@ -257,93 +252,19 @@ fun FinderScreen(
                             GlassVerticalHairline(height = 360.dp)
                         }
 
-                        Column(
+                        FinderDirectoryPane(
+                            uiState = uiState,
+                            locale = locale,
+                            onNavigateUp = onNavigateUp,
+                            onQueryChange = onQueryChange,
+                            onFileClick = onFileClick,
+                            onFileLongClick = onFileLongClick,
+                            onRequestStorageAccess = onRequestStorageAccess,
+                            onOpenSystemFiles = onOpenSystemFiles,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                        ) {
-                            if (!uiState.systemSnapshot.hasAllFilesAccess) {
-                                StorageAccessPromptCard(
-                                    onGrantAccess = onRequestStorageAccess,
-                                    onOpenSystemFiles = onOpenSystemFiles
-                                )
-                            }
-
-                            when {
-                                uiState.finderIsLoading && uiState.finderFiles.isEmpty() -> {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(200.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        CircularProgressIndicator(
-                                            color = GlassTokens.Accent,
-                                            strokeWidth = 2.dp,
-                                            modifier = Modifier.size(26.dp)
-                                        )
-                                    }
-                                }
-                                !uiState.finderReadable -> {
-                                    FinderUnreadableState(
-                                        message = uiState.finderError ?: "Cannot open folder",
-                                        canGoUp = uiState.finderParentPath != null,
-                                        onNavigateUp = onNavigateUp,
-                                        onOpenSystemFiles = onOpenSystemFiles
-                                    )
-                                }
-                                uiState.finderFiles.isEmpty() -> {
-                                    FinderEmptyDirectoryState(
-                                        hasQuery = uiState.finderQuery.isNotBlank(),
-                                        hasAccess = uiState.systemSnapshot.hasAllFilesAccess,
-                                        onClearQuery = { onQueryChange("") }
-                                    )
-                                }
-                                uiState.prefs.finderViewMode == FinderViewMode.GRID -> {
-                                    LazyVerticalGrid(
-                                        columns = GridCells.Adaptive(minSize = 86.dp),
-                                        modifier = Modifier
-                                            .testTag("finder_grid")
-                                            .fillMaxWidth(),
-                                        contentPadding = PaddingValues(12.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        items(
-                                            items = uiState.finderFiles,
-                                            key = { it.path }
-                                        ) { item ->
-                                            FinderFileGridTile(
-                                                item = item,
-                                                locale = locale,
-                                                onClick = { onFileClick(item) },
-                                                onLongClick = { onFileLongClick(item) }
-                                            )
-                                        }
-                                    }
-                                }
-                                else -> {
-                                    LazyColumn(
-                                        modifier = Modifier
-                                            .testTag("finder_list")
-                                            .fillMaxWidth(),
-                                        contentPadding = PaddingValues(vertical = 4.dp)
-                                    ) {
-                                        items(
-                                            items = uiState.finderFiles,
-                                            key = { it.path }
-                                        ) { item ->
-                                            FinderFileListRow(
-                                                item = item,
-                                                locale = locale,
-                                                onClick = { onFileClick(item) },
-                                                onLongClick = { onFileLongClick(item) }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        )
                     }
 
                     GlassHairline(color = GlassTokens.DividerHairline)

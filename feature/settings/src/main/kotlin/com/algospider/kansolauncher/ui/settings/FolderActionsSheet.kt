@@ -2,6 +2,13 @@ package com.algospider.kansolauncher.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,14 +59,19 @@ import com.algospider.kansolauncher.ui.components.DockFolderMosaicIcon
 import com.algospider.kansolauncher.ui.components.GlassHairline
 import com.algospider.kansolauncher.ui.components.SheetActionRow
 import com.algospider.kansolauncher.ui.components.SheetLiquidDragHandle
+import com.algospider.kansolauncher.ui.theme.BindScrollStateBoundaryHaptics
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
+import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
+import com.algospider.kansolauncher.ui.theme.MotionTokens
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun FolderActionsSheet(
     folder: DockFolder,
+    allFolders: List<DockFolder>,
     allApps: List<AppEntry>,
     hiddenKeys: Set<String>,
     usage: Map<String, AppUsage>,
@@ -73,8 +85,17 @@ fun FolderActionsSheet(
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
+    val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
     val visibleApps = remember(allApps, hiddenKeys) {
         allApps.filter { it.key !in hiddenKeys }
+    }
+    val pickerApps = remember(visibleApps, folder, allFolders) {
+        SearchEngine.availableAppsForFolderPicker(
+            visibleApps = visibleApps,
+            targetFolder = folder,
+            allFolders = allFolders
+        )
     }
     val visibleAppByKey = remember(visibleApps) { visibleApps.associateBy { it.key } }
     val memberApps = remember(folder.appKeys, visibleAppByKey, usage) {
@@ -99,11 +120,13 @@ fun FolderActionsSheet(
                 .testTag("folder_actions_sheet"),
             contentAlignment = Alignment.TopCenter
         ) {
+            val folderScroll = rememberScrollState()
+            BindScrollStateBoundaryHaptics(state = folderScroll)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 560.dp)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(folderScroll)
                     .padding(horizontal = 24.dp)
                     .padding(bottom = 28.dp)
             ) {
@@ -141,7 +164,6 @@ fun FolderActionsSheet(
                     leadingIcon = Icons.Rounded.FolderOpen,
                     modifier = Modifier.testTag("folder_open_in_dock")
                 ) {
-                    haptics.tap()
                     onOpenInDock()
                 }
 
@@ -150,11 +172,27 @@ fun FolderActionsSheet(
                     leadingIcon = Icons.Rounded.Add,
                     modifier = Modifier.testTag("folder_edit_apps_btn")
                 ) {
-                    haptics.tap()
-                    showAddAppsPicker = !showAddAppsPicker
+                    val expanding = !showAddAppsPicker
+                    if (expanding) haptics.morphExpand() else haptics.morphCollapse()
+                    showAddAppsPicker = expanding
                 }
 
-                AnimatedVisibility(visible = showAddAppsPicker) {
+                AnimatedVisibility(
+                    visible = showAddAppsPicker,
+                    enter = if (reducedMotion) {
+                        fadeIn(tween(MotionTokens.REDUCED_FADE_MS))
+                    } else {
+                        expandVertically(spring(dampingRatio = 0.88f, stiffness = MotionTokens.scaledStiffness(360f, animSpeed))) +
+                            scaleIn(initialScale = 0.94f, animationSpec = MotionTokens.morphExpandSpring(animSpeed)) +
+                            fadeIn(tween(MotionTokens.scaledMs(185, animSpeed)))
+                    },
+                    exit = if (reducedMotion) {
+                        fadeOut(tween(MotionTokens.REDUCED_FADE_MS))
+                    } else {
+                        shrinkVertically(tween(MotionTokens.scaledMs(155, animSpeed))) +
+                            fadeOut(tween(MotionTokens.scaledMs(130, animSpeed)))
+                    }
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -162,7 +200,7 @@ fun FolderActionsSheet(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         val memberKeySet = folder.appKeys.toSet()
-                        visibleApps
+                        pickerApps
                             .sortedWith(
                                 compareByDescending<AppEntry> { it.key in memberKeySet }
                                     .thenBy { it.label.lowercase() }
@@ -193,7 +231,6 @@ fun FolderActionsSheet(
                     leadingIcon = Icons.Rounded.Folder,
                     modifier = Modifier.testTag("folder_manage_all")
                 ) {
-                    haptics.tap()
                     onOpenManagerFolders()
                 }
 

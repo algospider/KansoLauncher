@@ -4,11 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,10 +49,14 @@ import com.algospider.kansolauncher.domain.GlassThemeMode
 import com.algospider.kansolauncher.domain.LauncherPrefs
 import com.algospider.kansolauncher.domain.SystemSnapshot
 import com.algospider.kansolauncher.ui.components.GlassHairline
+import com.algospider.kansolauncher.ui.theme.BindScrollStateBoundaryHaptics
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
+import com.algospider.kansolauncher.ui.theme.MotionTokens
+import com.algospider.kansolauncher.ui.theme.formationDirectionalMorph
 import com.algospider.kansolauncher.ui.theme.liquidGlass
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -74,6 +73,7 @@ fun SetupScreen(
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
     val haptics = LocalKansoHaptics.current
     var step by remember { mutableIntStateOf(0) }
     val activeTheme = if (prefs.amoledPureBlack) GlassThemeMode.AMOLED else prefs.glassTheme
@@ -163,22 +163,23 @@ fun SetupScreen(
             GlassHairline()
 
             // Main animated step content
+            val setupScroll = rememberScrollState()
+            BindScrollStateBoundaryHaptics(state = setupScroll)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(setupScroll)
             ) {
                 AnimatedContent(
                     targetState = step,
                     transitionSpec = {
-                        if (reducedMotion) {
-                            fadeIn(tween(80)) togetherWith fadeOut(tween(80))
-                        } else {
-                            val dir = if (targetState > initialState) 1 else -1
-                            (slideInHorizontally(tween(220)) { dir * it / 4 } + fadeIn(tween(220))) togetherWith
-                                (slideOutHorizontally(tween(180)) { -dir * it / 4 } + fadeOut(tween(150)))
-                        }
+                        formationDirectionalMorph(
+                            forward = targetState > initialState,
+                            reducedMotion = reducedMotion,
+                            slideFraction = 0.20f,
+                            speed = animSpeed
+                        )
                     },
                     label = "setupStepTransition"
                 ) { currentStep ->
@@ -216,12 +217,12 @@ fun SetupScreen(
                         val active = idx == step
                         val dotWidth by animateDpAsState(
                             targetValue = if (active) 20.dp else 6.dp,
-                            animationSpec = tween(if (reducedMotion) 0 else 180),
+                            animationSpec = tween(if (reducedMotion) 0 else MotionTokens.scaledMs(180, animSpeed)),
                             label = "setupDotWidth"
                         )
                         val dotColor by animateColorAsState(
                             targetValue = if (active) GlassTokens.Accent else GlassTokens.TextMuted.copy(alpha = 0.45f),
-                            animationSpec = tween(if (reducedMotion) 0 else 180),
+                            animationSpec = tween(if (reducedMotion) 0 else MotionTokens.scaledMs(180, animSpeed)),
                             label = "setupDotColor"
                         )
                         Box(
@@ -244,7 +245,7 @@ fun SetupScreen(
                                 .clip(RoundedCornerShape(99.dp))
                                 .background(palette.subtlePillFill)
                                 .clickable(role = Role.Button) {
-                                    haptics.tap()
+                                    haptics.morphCollapse()
                                     step -= 1
                                 }
                                 .testTag("setup_back_button")
@@ -269,7 +270,7 @@ fun SetupScreen(
                                     haptics.confirm()
                                     onFinish()
                                 } else {
-                                    haptics.threshold()
+                                    haptics.morphExpand()
                                     step += 1
                                 }
                             }

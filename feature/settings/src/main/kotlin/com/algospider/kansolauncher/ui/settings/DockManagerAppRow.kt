@@ -55,11 +55,12 @@ internal fun DockManagerAppRow(
     iconCache: AppIconResolver,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
-    onActionClick: () -> Unit
+    onActionClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .liquidGlass(
                 cornerRadius = 14.dp,

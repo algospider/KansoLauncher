@@ -127,6 +127,7 @@ class PrefsRepository(
             dockSortMode = DockSortMode.fromId(prefsSp.getString(KEY_DOCK_SORT_MODE, DockSortMode.SMART.id)),
             dockSmartFriction = prefsSp.getBoolean(KEY_DOCK_SMART_FRICTION, true),
             dockFolders = decodeDockFolders(prefsSp.getString(KEY_DOCK_FOLDERS, null)),
+            animationSpeed = sanitizeUnitFloat(prefsSp.getFloat(KEY_ANIMATION_SPEED, 0.65f), 0.65f, 0.35f, 1.50f),
             hapticsEnabled = prefsSp.getBoolean(KEY_HAPTICS, true),
             hasCompletedSetup = prefsSp.getBoolean(KEY_SETUP_DONE, false),
             autoLaunchSingleMatch = prefsSp.getBoolean(KEY_AUTO_LAUNCH, false),
@@ -224,6 +225,7 @@ class PrefsRepository(
                     putString(KEY_DOCK_SORT_MODE, next.dockSortMode.id)
                     putBoolean(KEY_DOCK_SMART_FRICTION, next.dockSmartFriction)
                     putString(KEY_DOCK_FOLDERS, encodeDockFolders(next.dockFolders))
+                    putFloat(KEY_ANIMATION_SPEED, sanitizeUnitFloat(next.animationSpeed, 0.65f, 0.35f, 1.50f))
                     putBoolean(KEY_HAPTICS, next.hapticsEnabled)
                     putBoolean(KEY_SETUP_DONE, next.hasCompletedSetup)
                     putBoolean(KEY_AUTO_LAUNCH, next.autoLaunchSingleMatch)
@@ -369,6 +371,7 @@ class PrefsRepository(
         const val KEY_DOCK_SORT_MODE = "dock_sort_mode"
         const val KEY_DOCK_SMART_FRICTION = "dock_smart_friction"
         const val KEY_DOCK_FOLDERS = "dock_folders_v1"
+        const val KEY_ANIMATION_SPEED = "animation_speed"
         const val KEY_HAPTICS = "haptics_enabled"
         const val KEY_SETUP_DONE = "setup_completed_v1"
         const val KEY_AUTO_LAUNCH = "auto_launch_single"

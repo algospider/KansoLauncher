@@ -52,7 +52,8 @@ internal fun SpotlightAppTile(
     iconCache: AppIconResolver,
     selected: Boolean,
     onClick: (LaunchBounds?) -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -69,7 +70,7 @@ internal fun SpotlightAppTile(
     val textShadow = rememberGlassTextShadow(0.8f)
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .testTag("spotlight_app_${app.packageName}")
             .fillMaxWidth()
             .graphicsLayer {

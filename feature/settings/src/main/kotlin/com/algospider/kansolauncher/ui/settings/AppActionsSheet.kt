@@ -1,7 +1,14 @@
 package com.algospider.kansolauncher.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,10 +70,13 @@ import com.algospider.kansolauncher.ui.components.ProfileTag
 import com.algospider.kansolauncher.ui.components.SheetActionRow
 import com.algospider.kansolauncher.ui.components.SheetLiquidDragHandle
 import com.algospider.kansolauncher.ui.state.LauncherOverlay
+import com.algospider.kansolauncher.ui.theme.BindScrollStateBoundaryHaptics
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
+import com.algospider.kansolauncher.ui.theme.MotionTokens
 import com.algospider.kansolauncher.ui.theme.liquidGlass
 import kotlin.math.roundToInt
 
@@ -90,6 +100,7 @@ fun AppActionsSheet(
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
     val haptics = LocalKansoHaptics.current
     val target = overlay.app
     val pinnedIdx = prefs.pinnedKeys.indexOf(target.key)
@@ -112,16 +123,23 @@ fun AppActionsSheet(
                 .testTag("app_actions_sheet"),
             contentAlignment = Alignment.TopCenter
         ) {
+            val appActionsScroll = rememberScrollState()
+            BindScrollStateBoundaryHaptics(state = appActionsScroll)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 560.dp)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(appActionsScroll)
                     .then(
                         if (reducedMotion) {
                             Modifier
                         } else {
-                            Modifier.animateContentSize(spring(dampingRatio = 0.9f))
+                            Modifier.animateContentSize(
+                                spring(
+                                    dampingRatio = 0.88f,
+                                    stiffness = MotionTokens.scaledStiffness(350f, animSpeed)
+                                )
+                            )
                         }
                     )
                     .padding(horizontal = 22.dp)
@@ -292,60 +310,83 @@ fun AppActionsSheet(
                     leadingIcon = Icons.Rounded.Folder,
                     modifier = Modifier.testTag("sheet_folder_action")
                 ) {
-                    haptics.tap()
-                    showFolderPicker = !showFolderPicker
+                    val expanding = !showFolderPicker
+                    if (expanding) haptics.morphExpand() else haptics.morphCollapse()
+                    showFolderPicker = expanding
                 }
 
-                if (showFolderPicker) {
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        prefs.dockFolders.forEach { folder ->
-                            val inThisFolder = currentFolder?.id == folder.id
+                AnimatedVisibility(
+                    visible = showFolderPicker,
+                    enter = if (reducedMotion) {
+                        fadeIn(tween(MotionTokens.REDUCED_FADE_MS))
+                    } else {
+                        expandVertically(
+                            spring(
+                                dampingRatio = 0.88f,
+                                stiffness = MotionTokens.scaledStiffness(360f, animSpeed)
+                            )
+                        ) +
+                            scaleIn(initialScale = 0.94f, animationSpec = MotionTokens.morphExpandSpring(animSpeed)) +
+                            fadeIn(tween(MotionTokens.scaledMs(180, animSpeed)))
+                    },
+                    exit = if (reducedMotion) {
+                        fadeOut(tween(MotionTokens.REDUCED_FADE_MS))
+                    } else {
+                        shrinkVertically(tween(MotionTokens.scaledMs(140, animSpeed))) +
+                            fadeOut(tween(MotionTokens.scaledMs(125, animSpeed)))
+                    }
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            prefs.dockFolders.forEach { folder ->
+                                val inThisFolder = currentFolder?.id == folder.id
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(if (inThisFolder) GlassTokens.AccentSubtle else palette.panelFill)
+                                        .clickable(role = Role.Button) {
+                                            haptics.threshold()
+                                            onToggleAppInFolder(folder.id, target.key)
+                                            onDismiss()
+                                        }
+                                        .testTag("sheet_folder_chip_${folder.id}")
+                                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                                ) {
+                                    Text(
+                                        text = if (inThisFolder) "✓ ${folder.name}" else folder.name,
+                                        color = if (inThisFolder) GlassTokens.Accent else GlassTokens.TextPrimary,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(99.dp))
-                                    .background(if (inThisFolder) GlassTokens.AccentSubtle else palette.panelFill)
+                                    .background(GlassTokens.AccentSubtle)
                                     .clickable(role = Role.Button) {
-                                        haptics.threshold()
-                                        onToggleAppInFolder(folder.id, target.key)
-                                        onDismiss()
+                                        haptics.tap()
+                                        showCreateFolderDialog = true
                                     }
-                                    .testTag("sheet_folder_chip_${folder.id}")
+                                    .testTag("sheet_folder_new_btn")
                                     .padding(horizontal = 12.dp, vertical = 7.dp)
                             ) {
                                 Text(
-                                    text = if (inThisFolder) "✓ ${folder.name}" else folder.name,
-                                    color = if (inThisFolder) GlassTokens.Accent else GlassTokens.TextPrimary,
+                                    text = "+ New Folder",
+                                    color = GlassTokens.Accent,
                                     fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(99.dp))
-                                .background(GlassTokens.AccentSubtle)
-                                .clickable(role = Role.Button) {
-                                    haptics.tap()
-                                    showCreateFolderDialog = true
-                                }
-                                .testTag("sheet_folder_new_btn")
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
-                        ) {
-                            Text(
-                                text = "+ New Folder",
-                                color = GlassTokens.Accent,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                        GlassHairline()
                     }
-                    GlassHairline()
                 }
 
                 SheetActionRow(

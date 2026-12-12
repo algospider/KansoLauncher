@@ -235,10 +235,7 @@ internal fun SettingsDockSection(
             actionLabel = "Manage",
             isActive = false,
             modifier = Modifier.testTag("settings_manage_dock"),
-            onClick = {
-                haptics.tap()
-                onOpenDockManager()
-            }
+            onClick = onOpenDockManager
         )
         GlassHairline()
         Text(

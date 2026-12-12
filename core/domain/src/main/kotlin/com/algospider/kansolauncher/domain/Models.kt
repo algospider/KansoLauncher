@@ -191,6 +191,7 @@ data class LauncherPrefs(
     val dockSortMode: DockSortMode = DockSortMode.SMART,
     val dockSmartFriction: Boolean = true,
     val dockFolders: List<DockFolder> = emptyList(),
+    val animationSpeed: Float = 0.65f,
     val hapticsEnabled: Boolean = true,
     val hasCompletedSetup: Boolean = false,
     val autoLaunchSingleMatch: Boolean = false,

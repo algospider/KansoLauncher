@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.algospider.kansolauncher.domain.LaunchBounds
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.MotionTokens
 import com.algospider.kansolauncher.ui.theme.liquidGlass
@@ -256,6 +257,7 @@ fun LiquidGlassDockIcon(
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
     val density = LocalDensity.current
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -266,7 +268,7 @@ fun LiquidGlassDockIcon(
 
     val liftProgress by animateFloatAsState(
         targetValue = if (isActive && !reducedMotion) 1f else 0f,
-        animationSpec = MotionTokens.dockLiftSpring(),
+        animationSpec = MotionTokens.dockLiftSpring(animSpeed),
         label = "dockLiftProgress"
     )
     val haloAlpha by animateFloatAsState(
@@ -275,7 +277,11 @@ fun LiquidGlassDockIcon(
             isActive -> 0.44f
             else -> 0f
         },
-        animationSpec = if (reducedMotion) tween(MotionTokens.REDUCED_FADE_MS) else MotionTokens.dockLiftSpring(),
+        animationSpec = if (reducedMotion) {
+            tween(MotionTokens.REDUCED_FADE_MS)
+        } else {
+            MotionTokens.dockLiftSpring(animSpeed)
+        },
         label = "dockHaloAlpha"
     )
     val liftMaxPx = remember(density) { with(density) { 4.5.dp.toPx() } }

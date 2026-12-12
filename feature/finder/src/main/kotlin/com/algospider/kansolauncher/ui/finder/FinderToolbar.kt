@@ -1,5 +1,6 @@
 package com.algospider.kansolauncher.ui.finder
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +42,10 @@ import com.algospider.kansolauncher.ui.components.WindowCloseButton
 import com.algospider.kansolauncher.ui.components.rememberPressScale
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
+import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
+import com.algospider.kansolauncher.ui.theme.formationModeSwap
 import com.algospider.kansolauncher.ui.theme.liquidGlass
 
 @Composable
@@ -60,6 +64,8 @@ internal fun FinderToolbar(
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
+    val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -100,15 +106,21 @@ internal fun FinderToolbar(
                 )
             }
 
-            Text(
-                text = title,
-                color = GlassTokens.TextPrimary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
+            AnimatedContent(
+                targetState = title,
+                transitionSpec = { formationModeSwap(reducedMotion, animSpeed) },
+                modifier = Modifier.weight(1f, fill = false),
+                label = "finderToolbarTitle"
+            ) { animatedTitle ->
+                Text(
+                    text = animatedTitle,
+                    color = GlassTokens.TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
             Box(
                 modifier = Modifier
@@ -162,6 +174,7 @@ internal fun FinderToolbar(
                 description = if (viewMode == FinderViewMode.LIST) "Grid view" else "List view",
                 testTag = "finder_view_toggle",
                 active = viewMode == FinderViewMode.GRID,
+                useDetentHaptic = true,
                 onClick = onToggleViewMode
             )
             WindowCloseButton(
@@ -179,6 +192,7 @@ private fun ToolbarIconButton(
     description: String,
     testTag: String,
     active: Boolean,
+    useDetentHaptic: Boolean = false,
     onClick: () -> Unit
 ) {
     val palette = LocalAdaptiveGlassPalette.current
@@ -206,7 +220,7 @@ private fun ToolbarIconButton(
                 indication = null,
                 role = Role.Button,
                 onClick = {
-                    haptics.tap()
+                    if (useDetentHaptic) haptics.mechanicalDetent() else haptics.tap()
                     onClick()
                 }
             )

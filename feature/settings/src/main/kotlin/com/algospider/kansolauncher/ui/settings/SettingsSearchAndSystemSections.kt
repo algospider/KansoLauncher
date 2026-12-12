@@ -30,6 +30,8 @@ import com.algospider.kansolauncher.domain.FinderViewMode
 import com.algospider.kansolauncher.domain.LauncherPrefs
 import com.algospider.kansolauncher.domain.SystemSnapshot
 import com.algospider.kansolauncher.ui.components.GlassHairline
+import com.algospider.kansolauncher.ui.components.QuickPresetChip
+import com.algospider.kansolauncher.ui.components.SettingSliderRow
 import com.algospider.kansolauncher.ui.components.SettingToggleRow
 import com.algospider.kansolauncher.ui.components.SettingsGroupCard
 import com.algospider.kansolauncher.ui.components.SystemActionRow
@@ -37,6 +39,8 @@ import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.liquidGlass
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 internal fun SettingsSpotlightAndFinderSection(
@@ -194,9 +198,56 @@ internal fun SettingsGesturesAndSystemSection(
                 onUpdatePrefs { it.copy(showHomeDatePill = enabled) }
             }
         )
+        val speedPct = (prefs.animationSpeed.coerceIn(0.35f, 1.50f) * 100f).roundToInt()
+        val speedLabel = when {
+            prefs.animationSpeed <= 0.50f -> "Slow Cinema"
+            prefs.animationSpeed <= 0.85f -> "Mechanical"
+            else -> "Crisp Fast"
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            QuickPresetChip(
+                label = "Slow 40%",
+                selected = abs(prefs.animationSpeed - 0.40f) < 0.08f,
+                modifier = Modifier.weight(1f).testTag("settings_speed_slow")
+            ) {
+                haptics.mechanicalDetent()
+                onUpdatePrefs { it.copy(animationSpeed = 0.40f) }
+            }
+            QuickPresetChip(
+                label = "Mechanical 65%",
+                selected = abs(prefs.animationSpeed - 0.65f) < 0.08f,
+                modifier = Modifier.weight(1f).testTag("settings_speed_balanced")
+            ) {
+                haptics.mechanicalDetent()
+                onUpdatePrefs { it.copy(animationSpeed = 0.65f) }
+            }
+            QuickPresetChip(
+                label = "Crisp 115%",
+                selected = abs(prefs.animationSpeed - 1.15f) < 0.12f,
+                modifier = Modifier.weight(1f).testTag("settings_speed_fast")
+            ) {
+                haptics.mechanicalDetent()
+                onUpdatePrefs { it.copy(animationSpeed = 1.15f) }
+            }
+        }
+        SettingSliderRow(
+            title = "Animation Speed ($speedPct% · $speedLabel)",
+            subtitle = "Slow down transitions to watch transformations step by step or speed up to 150%",
+            value = prefs.animationSpeed.coerceIn(0.35f, 1.50f),
+            valueRange = 0.35f..1.50f,
+            hapticBuckets = 23,
+            testTag = "settings_animation_speed",
+            onValueChange = { value ->
+                onUpdatePrefs { it.copy(animationSpeed = value.coerceIn(0.35f, 1.50f)) }
+            }
+        )
+        GlassHairline()
         SettingToggleRow(
             title = "Haptic feedback",
-            subtitle = "Crisp mechanical ticks on Dock wheel, gestures, and controls",
+            subtitle = "Mechanical LRA latches on Dock wheel, portals, sliders, and bounds",
             checked = prefs.hapticsEnabled,
             modifier = Modifier.testTag("settings_haptics"),
             onCheckedChange = { enabled ->

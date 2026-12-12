@@ -9,11 +9,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,8 +51,11 @@ import com.algospider.kansolauncher.ui.state.LauncherViewModel
 import com.algospider.kansolauncher.ui.state.UiEffect
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.MotionTokens
+import com.algospider.kansolauncher.ui.theme.formationOverlayEnter
+import com.algospider.kansolauncher.ui.theme.formationOverlayExit
 import kotlinx.coroutines.CancellationException
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -74,6 +75,7 @@ internal fun KansoHost(
     val keyboard = LocalSoftwareKeyboardController.current
     val palette = LocalAdaptiveGlassPalette.current
     val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
     val currentHaptics by rememberUpdatedState(LocalKansoHaptics.current)
     val app = activity.application as KansoApp
 
@@ -102,6 +104,7 @@ internal fun KansoHost(
         uiState.overlay is LauncherOverlay.AppActions
 
     var previousOverlay by remember { mutableStateOf(uiState.overlay) }
+    BindOverlayTransitionHaptics(uiState.overlay)
 
     // Clear focus, IME, and predictive back progress only when actually leaving Search or Finder
     LaunchedEffect(uiState.overlay) {
@@ -241,17 +244,44 @@ internal fun KansoHost(
 
     val homeVisibilityAlpha by animateFloatAsState(
         targetValue = when {
-            isFloatingCoverOpen -> 0.88f
-            isModalOpen -> 0.72f
+            isFloatingCoverOpen -> 0.56f
+            isModalOpen -> 0.62f
             else -> 1f
         },
-        animationSpec = tween(if (reducedMotion) MotionTokens.REDUCED_FADE_MS else 160),
+        animationSpec = tween(
+            if (reducedMotion) MotionTokens.REDUCED_FADE_MS else MotionTokens.scaledMs(190, animSpeed)
+        ),
         label = "homeVisibilityAlpha"
     )
     val homeScale by animateFloatAsState(
-        targetValue = if (isModalOpen && !reducedMotion) 0.96f else 1f,
-        animationSpec = tween(if (reducedMotion) 0 else 180),
+        targetValue = when {
+            reducedMotion -> 1f
+            isFloatingCoverOpen -> 0.90f
+            isModalOpen -> 0.94f
+            else -> 1f
+        },
+        animationSpec = if (reducedMotion) tween(0) else MotionTokens.morphExpandSpring(animSpeed),
         label = "homeRecedeScale"
+    )
+    val homeTiltXDeg by animateFloatAsState(
+        targetValue = when {
+            reducedMotion -> 0f
+            isFloatingCoverOpen -> 4.2f
+            isModalOpen -> 2.4f
+            else -> 0f
+        },
+        animationSpec = if (reducedMotion) tween(0) else MotionTokens.morphExpandSpring(animSpeed),
+        label = "homeTiltX"
+    )
+    val homeShiftYPx by animateFloatAsState(
+        targetValue = when {
+            reducedMotion -> 0f
+            isFloatingCoverOpen -> 22f
+            isModalOpen -> 12f
+            else -> 0f
+        },
+        animationSpec = if (reducedMotion) tween(0) else MotionTokens.morphExpandSpring(animSpeed),
+        label = "homeShiftY"
     )
 
     Box(
@@ -273,9 +303,15 @@ internal fun KansoHost(
                     }
                 )
                 .graphicsLayer {
-                    alpha = homeVisibilityAlpha
-                    scaleX = homeScale
-                    scaleY = homeScale
+                    val backBoost = if (reducedMotion) 0f else maxOf(finderBackProgress, searchBackProgress).coerceIn(0f, 1f)
+                    val s = homeScale + ((1f - homeScale) * backBoost * 0.65f)
+                    alpha = homeVisibilityAlpha + ((1f - homeVisibilityAlpha) * backBoost * 0.65f)
+                    scaleX = s
+                    scaleY = s
+                    translationY = homeShiftYPx * (1f - backBoost * 0.65f)
+                    rotationX = homeTiltXDeg * (1f - backBoost * 0.65f)
+                    cameraDistance = 16f
+                    transformOrigin = TransformOrigin(0.5f, 0.72f)
                 }
                 .then(
                     if (shouldBlurHome) {
@@ -312,8 +348,12 @@ internal fun KansoHost(
         // Backdrop scrim for Finder & Spotlight
         AnimatedVisibility(
             visible = isFloatingCoverOpen,
-            enter = fadeIn(tween(if (reducedMotion) MotionTokens.REDUCED_FADE_MS else MotionTokens.SCRIM_ENTER_MS)),
-            exit = fadeOut(tween(if (reducedMotion) MotionTokens.REDUCED_FADE_MS else MotionTokens.SPOTLIGHT_EXIT_MS))
+            enter = fadeIn(
+                tween(if (reducedMotion) MotionTokens.REDUCED_FADE_MS else MotionTokens.scaledMs(MotionTokens.SCRIM_ENTER_MS, animSpeed))
+            ),
+            exit = fadeOut(
+                tween(if (reducedMotion) MotionTokens.REDUCED_FADE_MS else MotionTokens.scaledMs(MotionTokens.SPOTLIGHT_EXIT_MS, animSpeed))
+            )
         ) {
             Box(
                 modifier = Modifier
@@ -334,27 +374,11 @@ internal fun KansoHost(
             )
         }
 
-        // Floating Finder Window
+        // Floating Finder Window (morphs out of Finder Dock icon origin)
         AnimatedVisibility(
             visible = isFinderOpen,
-            enter = if (reducedMotion) {
-                fadeIn(tween(MotionTokens.REDUCED_FADE_MS))
-            } else {
-                scaleIn(
-                    initialScale = 0.92f,
-                    transformOrigin = TransformOrigin(0.22f, 0.92f),
-                    animationSpec = MotionTokens.finderScaleInSpring()
-                ) + fadeIn(tween(160))
-            },
-            exit = if (reducedMotion) {
-                fadeOut(tween(MotionTokens.REDUCED_FADE_MS))
-            } else {
-                scaleOut(
-                    targetScale = 0.94f,
-                    transformOrigin = TransformOrigin(0.22f, 0.92f),
-                    animationSpec = tween(130)
-                ) + fadeOut(tween(MotionTokens.SPOTLIGHT_EXIT_MS))
-            }
+            enter = formationOverlayEnter(TransformOrigin(0.20f, 0.90f), reducedMotion, animSpeed),
+            exit = formationOverlayExit(TransformOrigin(0.20f, 0.90f), reducedMotion, animSpeed)
         ) {
             FinderScreen(
                 uiState = uiState,
@@ -372,35 +396,23 @@ internal fun KansoHost(
                 onOpenSystemFiles = viewModel::onOpenSystemFiles,
                 onClose = viewModel::closeFinder,
                 modifier = Modifier.graphicsLayer {
-                    val s = 1f - 0.06f * finderBackProgress
+                    val s = 1f - 0.08f * finderBackProgress
                     scaleX = s
                     scaleY = s
+                    if (!reducedMotion) {
+                        rotationX = -2.6f * finderBackProgress
+                        cameraDistance = 16f
+                    }
                     alpha = 1f - 0.35f * finderBackProgress
                 }
             )
         }
 
-        // Floating Spotlight Window
+        // Floating Spotlight Window (assembles upward from Dock / Search gesture origin)
         AnimatedVisibility(
             visible = isSearchOpen,
-            enter = if (reducedMotion) {
-                fadeIn(tween(MotionTokens.REDUCED_FADE_MS))
-            } else {
-                scaleIn(
-                    initialScale = 0.94f,
-                    transformOrigin = TransformOrigin(0.5f, 0.90f),
-                    animationSpec = MotionTokens.spotlightScaleInSpring()
-                ) + fadeIn(tween(160))
-            },
-            exit = if (reducedMotion) {
-                fadeOut(tween(MotionTokens.REDUCED_FADE_MS))
-            } else {
-                scaleOut(
-                    targetScale = 0.95f,
-                    transformOrigin = TransformOrigin(0.5f, 0.90f),
-                    animationSpec = tween(120)
-                ) + fadeOut(tween(MotionTokens.SPOTLIGHT_EXIT_MS))
-            }
+            enter = formationOverlayEnter(TransformOrigin(0.50f, 0.88f), reducedMotion, animSpeed),
+            exit = formationOverlayExit(TransformOrigin(0.50f, 0.88f), reducedMotion, animSpeed)
         ) {
             SearchScreen(
                 uiState = uiState,
@@ -416,9 +428,13 @@ internal fun KansoHost(
                 onOpenSettings = viewModel::onOpenSettings,
                 onClose = viewModel::closeSearch,
                 modifier = Modifier.graphicsLayer {
-                    val s = 1f - 0.06f * searchBackProgress
+                    val s = 1f - 0.08f * searchBackProgress
                     scaleX = s
                     scaleY = s
+                    if (!reducedMotion) {
+                        rotationX = -2.6f * searchBackProgress
+                        cameraDistance = 16f
+                    }
                     alpha = 1f - 0.35f * searchBackProgress
                 }
             )
@@ -427,24 +443,8 @@ internal fun KansoHost(
         // Floating Initial Setup Guide (also replayable from Settings -> Gestures & System)
         AnimatedVisibility(
             visible = isSetupOpen,
-            enter = if (reducedMotion) {
-                fadeIn(tween(MotionTokens.REDUCED_FADE_MS))
-            } else {
-                scaleIn(
-                    initialScale = 0.94f,
-                    transformOrigin = TransformOrigin(0.5f, 0.5f),
-                    animationSpec = MotionTokens.spotlightScaleInSpring()
-                ) + fadeIn(tween(180))
-            },
-            exit = if (reducedMotion) {
-                fadeOut(tween(MotionTokens.REDUCED_FADE_MS))
-            } else {
-                scaleOut(
-                    targetScale = 0.95f,
-                    transformOrigin = TransformOrigin(0.5f, 0.5f),
-                    animationSpec = tween(140)
-                ) + fadeOut(tween(MotionTokens.SPOTLIGHT_EXIT_MS))
-            }
+            enter = formationOverlayEnter(TransformOrigin.Center, reducedMotion, animSpeed),
+            exit = formationOverlayExit(TransformOrigin.Center, reducedMotion, animSpeed)
         ) {
             SetupScreen(
                 prefs = uiState.prefs,

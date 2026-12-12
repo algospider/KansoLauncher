@@ -1,5 +1,6 @@
 package com.algospider.kansolauncher.ui.search
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -27,7 +28,12 @@ import com.algospider.kansolauncher.ui.components.AppIconResolver
 import com.algospider.kansolauncher.ui.components.GlassHairline
 import com.algospider.kansolauncher.ui.components.GridAlphabetScrubRail
 import com.algospider.kansolauncher.ui.state.LauncherUiState
+import com.algospider.kansolauncher.ui.theme.BindLazyGridScrollMotionAndHaptics
 import com.algospider.kansolauncher.ui.theme.GlassTokens
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
+import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
+import com.algospider.kansolauncher.ui.theme.MotionTokens
+import com.algospider.kansolauncher.ui.theme.formationGridItem
 
 @Composable
 internal fun BoxScope.SpotlightResultsContent(
@@ -59,6 +65,10 @@ internal fun BoxScope.SpotlightResultsContent(
     val commandsOffset = if (evalResult != null) 1 else 0
     val appsOffset = uiState.searchHeaderItemCount
     val webFallbackIndex = appsOffset + filteredApps.size
+    val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
+
+    BindLazyGridScrollMotionAndHaptics(state = gridState)
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 76.dp),
@@ -81,7 +91,22 @@ internal fun BoxScope.SpotlightResultsContent(
                 key = "quick_recents",
                 span = { GridItemSpan(maxLineSpan) }
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier
+                        .then(
+                            if (reducedMotion) {
+                                Modifier
+                            } else {
+                                Modifier.animateItem(
+                                    tween(MotionTokens.scaledMs(185, animSpeed)),
+                                    MotionTokens.morphIntOffsetSpring(animSpeed),
+                                    tween(MotionTokens.scaledMs(135, animSpeed))
+                                )
+                            }
+                        )
+                        .formationGridItem(gridState, "quick_recents", reducedMotion),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     SpotlightQuickRecentsStrip(
                         recentApps = uiState.recentApps.take(5),
                         iconCache = iconCache,
@@ -107,7 +132,20 @@ internal fun BoxScope.SpotlightResultsContent(
                     result = evalResult,
                     selected = isSelected,
                     showReturnHint = isSelected,
-                    onClick = onCopyEvalResult
+                    onClick = onCopyEvalResult,
+                    modifier = Modifier
+                        .then(
+                            if (reducedMotion) {
+                                Modifier
+                            } else {
+                                Modifier.animateItem(
+                                    tween(MotionTokens.scaledMs(185, animSpeed)),
+                                    MotionTokens.morphIntOffsetSpring(animSpeed),
+                                    tween(MotionTokens.scaledMs(135, animSpeed))
+                                )
+                            }
+                        )
+                        .formationGridItem(gridState, "eval_result", reducedMotion)
                 )
             }
         }
@@ -118,13 +156,27 @@ internal fun BoxScope.SpotlightResultsContent(
                 key = { _, cmd -> "cmd_${cmd.id}" },
                 span = { _, _ -> GridItemSpan(maxLineSpan) }
             ) { idx, cmd ->
+                val cmdKey = "cmd_${cmd.id}"
                 val isSelected = showSelectionHighlight &&
                     uiState.selectedResultIndex == (commandsOffset + idx)
                 CommandRow(
                     command = cmd,
                     selected = isSelected,
                     showReturnHint = isSelected,
-                    onClick = { onCommandClick(cmd.id) }
+                    onClick = { onCommandClick(cmd.id) },
+                    modifier = Modifier
+                        .then(
+                            if (reducedMotion) {
+                                Modifier
+                            } else {
+                                Modifier.animateItem(
+                                    tween(MotionTokens.scaledMs(185, animSpeed)),
+                                    MotionTokens.morphIntOffsetSpring(animSpeed),
+                                    tween(MotionTokens.scaledMs(135, animSpeed))
+                                )
+                            }
+                        )
+                        .formationGridItem(gridState, cmdKey, reducedMotion)
                 )
             }
         }
@@ -144,7 +196,20 @@ internal fun BoxScope.SpotlightResultsContent(
                     keyboard?.hide()
                     onLaunchApp(app, bounds)
                 },
-                onLongClick = { onAppLongClick(app) }
+                onLongClick = { onAppLongClick(app) },
+                modifier = Modifier
+                    .then(
+                        if (reducedMotion) {
+                            Modifier
+                        } else {
+                            Modifier.animateItem(
+                                tween(MotionTokens.scaledMs(185, animSpeed)),
+                                MotionTokens.morphIntOffsetSpring(animSpeed),
+                                tween(MotionTokens.scaledMs(135, animSpeed))
+                            )
+                        }
+                    )
+                    .formationGridItem(gridState, app.key, reducedMotion)
             )
         }
 
@@ -162,7 +227,9 @@ internal fun BoxScope.SpotlightResultsContent(
                     text = "No matching apps",
                     color = GlassTokens.TextMuted,
                     fontSize = 13.sp,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
+                    modifier = Modifier
+                        .animateItem()
+                        .padding(horizontal = 6.dp, vertical = 10.dp)
                 )
             }
         }
@@ -176,7 +243,9 @@ internal fun BoxScope.SpotlightResultsContent(
                     text = "No matching >command",
                     color = GlassTokens.TextMuted,
                     fontSize = 13.sp,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
+                    modifier = Modifier
+                        .animateItem()
+                        .padding(horizontal = 6.dp, vertical = 10.dp)
                 )
             }
         }
@@ -192,7 +261,20 @@ internal fun BoxScope.SpotlightResultsContent(
                     query = trimmed,
                     selected = isSelected,
                     showReturnHint = isSelected,
-                    onClick = onWebSearchClick
+                    onClick = onWebSearchClick,
+                    modifier = Modifier
+                        .then(
+                            if (reducedMotion) {
+                                Modifier
+                            } else {
+                                Modifier.animateItem(
+                                    tween(MotionTokens.scaledMs(185, animSpeed)),
+                                    MotionTokens.morphIntOffsetSpring(animSpeed),
+                                    tween(MotionTokens.scaledMs(135, animSpeed))
+                                )
+                            }
+                        )
+                        .formationGridItem(gridState, "web_fallback", reducedMotion)
                 )
             }
         }

@@ -117,7 +117,7 @@ private fun AlphabetScrubRailContent(
         val ch = letters[idx]
         if (activeScrubChar != ch) {
             activeScrubChar = ch
-            haptics.tick()
+            haptics.scrollDetent(strong = false)
             onSelectChar(ch)
         }
     }

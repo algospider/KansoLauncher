@@ -55,8 +55,10 @@ import com.algospider.kansolauncher.ui.components.StatusPill
 import com.algospider.kansolauncher.ui.state.LauncherUiState
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
+import com.algospider.kansolauncher.ui.theme.MotionTokens
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -88,6 +90,7 @@ fun HomeScreen(
     val prefs = uiState.prefs
     val palette = LocalAdaptiveGlassPalette.current
     val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
     val haptics = LocalKansoHaptics.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -96,11 +99,11 @@ fun HomeScreen(
     val pullOffsetPx = remember { Animatable(0f) }
 
     val entranceProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
-    LaunchedEffect(reducedMotion) {
+    LaunchedEffect(reducedMotion, animSpeed) {
         if (reducedMotion) {
             entranceProgress.snapTo(1f)
         } else if (entranceProgress.value < 1f) {
-            entranceProgress.animateTo(1f, tween(durationMillis = 260))
+            entranceProgress.animateTo(1f, MotionTokens.morphExpandSpring(animSpeed))
         }
     }
 
@@ -324,8 +327,15 @@ fun HomeScreen(
                             .graphicsLayer {
                                 val pull = pullOffsetPx.value
                                 val upwardRatio = (-pull / swipeThresholdPx).coerceIn(0f, 1.25f)
-                                translationY = (1f - entranceProgress.value) * 18f + pull * 0.35f
-                                alpha = entranceProgress.value * (1f - 0.14f * upwardRatio)
+                                val entryScale = 0.92f + (0.08f * entranceProgress.value)
+                                val gestureScale = if (reducedMotion) 1f else (1f - 0.06f * upwardRatio)
+                                val finalScale = entryScale * gestureScale
+                                scaleX = finalScale
+                                scaleY = finalScale
+                                rotationX = if (reducedMotion) 0f else (-4.5f * upwardRatio)
+                                cameraDistance = 16f
+                                translationY = (1f - entranceProgress.value) * 20f + pull * 0.35f
+                                alpha = entranceProgress.value * (1f - 0.16f * upwardRatio)
                             },
                         contentAlignment = Alignment.Center
                     ) {
@@ -348,14 +358,8 @@ fun HomeScreen(
                             onOpenDockFolder = onOpenDockFolder,
                             onCloseDockFolder = onCloseDockFolder,
                             onFolderLongClick = onFolderLongClick,
-                            onOpenFinder = {
-                                haptics.tap()
-                                onOpenFinder()
-                            },
-                            onOpenSearch = {
-                                haptics.tap()
-                                onOpenSearch(true)
-                            },
+                            onOpenFinder = onOpenFinder,
+                            onOpenSearch = { onOpenSearch(true) },
                             onDockCurveChange = onDockCurveChange
                         )
                     }

@@ -70,7 +70,7 @@ data class LauncherUiState(
     val usage: Map<String, AppUsage> = emptyMap(),
     val systemSnapshot: SystemSnapshot = SystemSnapshot(),
     val updateState: UpdateCheckState = UpdateCheckState.Idle,
-    val currentVersionName: String = "2.2.0",
+    val currentVersionName: String = "2.3.0",
     val maxPinned: Int = 8
 ) {
     val isCommandMode: Boolean get() = query.trim().startsWith(">")

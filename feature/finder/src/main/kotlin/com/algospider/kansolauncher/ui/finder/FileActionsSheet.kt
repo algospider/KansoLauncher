@@ -46,6 +46,7 @@ import com.algospider.kansolauncher.domain.FinderEngine
 import com.algospider.kansolauncher.ui.components.FinderEntryIcon
 import com.algospider.kansolauncher.ui.components.SheetActionRow
 import com.algospider.kansolauncher.ui.components.SheetLiquidDragHandle
+import com.algospider.kansolauncher.ui.theme.BindScrollStateBoundaryHaptics
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
@@ -82,11 +83,13 @@ fun FileActionsSheet(
                 .testTag("file_actions_sheet"),
             contentAlignment = Alignment.TopCenter
         ) {
+            val fileScroll = rememberScrollState()
+            BindScrollStateBoundaryHaptics(state = fileScroll)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 560.dp)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(fileScroll)
                     .padding(horizontal = 22.dp)
                     .padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)

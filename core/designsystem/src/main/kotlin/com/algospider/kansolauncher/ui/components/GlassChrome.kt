@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.MotionTokens
@@ -103,9 +104,10 @@ fun GlassVerticalHairline(
 fun rememberPressScale(interactionSource: MutableInteractionSource): Float {
     val pressed by interactionSource.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
     val scale by animateFloatAsState(
         targetValue = if (pressed && !reducedMotion) 0.94f else 1f,
-        animationSpec = MotionTokens.pressSpring(),
+        animationSpec = MotionTokens.pressSpring(animSpeed),
         label = "pressScale"
     )
     return scale
@@ -175,7 +177,6 @@ fun WindowCloseButton(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAdaptiveGlassPalette.current
-    val haptics = LocalKansoHaptics.current
     val interactionSource = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interactionSource)
 
@@ -199,10 +200,7 @@ fun WindowCloseButton(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
-                onClick = {
-                    haptics.tap()
-                    onClose()
-                }
+                onClick = onClose
             )
             .semantics { contentDescription = closeDescription },
         contentAlignment = Alignment.Center

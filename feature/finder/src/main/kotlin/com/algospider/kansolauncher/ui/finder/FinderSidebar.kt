@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.algospider.kansolauncher.domain.FileSortMode
 import com.algospider.kansolauncher.domain.FinderBreadcrumb
 import com.algospider.kansolauncher.domain.FinderLocation
+import com.algospider.kansolauncher.ui.theme.BindScrollStateBoundaryHaptics
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
@@ -77,10 +78,12 @@ internal fun FinderLocationsStrip(
     onOpenAirBridgeFiles: () -> Unit,
     onOpenSystemFiles: () -> Unit
 ) {
+    val stripScroll = rememberScrollState()
+    BindScrollStateBoundaryHaptics(state = stripScroll)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .horizontalScroll(stripScroll)
             .padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -123,10 +126,12 @@ internal fun FinderSidebar(
     onOpenAirBridgeFiles: () -> Unit,
     onOpenSystemFiles: () -> Unit
 ) {
+    val sidebarScroll = rememberScrollState()
+    BindScrollStateBoundaryHaptics(state = sidebarScroll)
     Column(
         modifier = Modifier
             .width(164.dp)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(sidebarScroll)
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {

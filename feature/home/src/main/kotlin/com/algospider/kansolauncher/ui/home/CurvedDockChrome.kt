@@ -1,9 +1,15 @@
 package com.algospider.kansolauncher.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
+import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
+import com.algospider.kansolauncher.ui.theme.MotionTokens
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -106,10 +112,10 @@ internal fun BoxScope.DockCurveHandle(
                                 val bucket = (draggingCurve * 10f).roundToInt()
                                 if (bucket != lastHapticBucket) {
                                     lastHapticBucket = bucket
-                                    if (bucket == -10 || bucket == 0 || bucket == 10) {
-                                        haptics.threshold()
-                                    } else {
-                                        haptics.tick()
+                                    when (bucket) {
+                                        -10, 10 -> haptics.boundaryThud()
+                                        0 -> haptics.mechanicalDetent()
+                                        else -> haptics.scrollDetent(strong = false)
                                     }
                                 }
                             }
@@ -166,10 +172,21 @@ internal fun DockTransientLabelPill(
         else -> null
     }
     val placeLabelBelow = verticalPosition > 0.78f
+    val animSpeed = LocalAnimationSpeed.current
     AnimatedVisibility(
         visible = transientText != null,
-        enter = fadeIn(tween(if (reducedMotion) 40 else 110)),
-        exit = fadeOut(tween(if (reducedMotion) 40 else 180)),
+        enter = if (reducedMotion) {
+            fadeIn(tween(40))
+        } else {
+            scaleIn(initialScale = 0.82f, animationSpec = MotionTokens.morphExpandSpring(animSpeed)) +
+                fadeIn(tween(MotionTokens.scaledMs(130, animSpeed)))
+        },
+        exit = if (reducedMotion) {
+            fadeOut(tween(40))
+        } else {
+            scaleOut(targetScale = 0.84f, animationSpec = tween(MotionTokens.scaledMs(140, animSpeed))) +
+                fadeOut(tween(MotionTokens.scaledMs(140, animSpeed)))
+        },
         modifier = modifier
             .graphicsLayer {
                 translationY = with(density) { (if (placeLabelBelow) 32.dp else -36.dp).toPx() }
@@ -237,12 +254,30 @@ internal fun DockFinderAnchorGroup(
     anchorSizeDp: Dp,
     hairlinePadDp: Dp,
     hairlineLiftPx: Float,
+    dimmed: Boolean = false,
     onOpenFinder: () -> Unit
 ) {
+    val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
+    val scale by animateFloatAsState(
+        targetValue = if (dimmed && !reducedMotion) 0.88f else 1f,
+        animationSpec = MotionTokens.dockFolderMorphSpring(animSpeed),
+        label = "dockFinderScale"
+    )
+    val anchorAlpha by animateFloatAsState(
+        targetValue = if (dimmed) 0.56f else 1f,
+        animationSpec = tween(if (reducedMotion) 60 else MotionTokens.scaledMs(170, animSpeed)),
+        label = "dockFinderAlpha"
+    )
     Box(
         modifier = Modifier
             .padding(top = endTopOffsetDp)
-            .height(ribbonHeightDp),
+            .height(ribbonHeightDp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                alpha = anchorAlpha
+            },
         contentAlignment = Alignment.Center
     ) {
         LiquidGlassDockIcon(
@@ -322,8 +357,21 @@ internal fun DockSpotlightAnchorGroup(
     anchorSizeDp: Dp,
     hairlinePadDp: Dp,
     hairlineLiftPx: Float,
+    dimmed: Boolean = false,
     onOpenSearch: () -> Unit
 ) {
+    val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
+    val scale by animateFloatAsState(
+        targetValue = if (dimmed && !reducedMotion) 0.88f else 1f,
+        animationSpec = MotionTokens.dockFolderMorphSpring(animSpeed),
+        label = "dockSpotlightScale"
+    )
+    val anchorAlpha by animateFloatAsState(
+        targetValue = if (dimmed) 0.56f else 1f,
+        animationSpec = tween(if (reducedMotion) 60 else MotionTokens.scaledMs(170, animSpeed)),
+        label = "dockSpotlightAlpha"
+    )
     Box(
         modifier = Modifier
             .padding(top = endTopOffsetDp)
@@ -338,7 +386,12 @@ internal fun DockSpotlightAnchorGroup(
     Box(
         modifier = Modifier
             .padding(top = endTopOffsetDp)
-            .height(ribbonHeightDp),
+            .height(ribbonHeightDp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                alpha = anchorAlpha
+            },
         contentAlignment = Alignment.Center
     ) {
         LiquidGlassDockIcon(

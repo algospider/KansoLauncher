@@ -1,5 +1,6 @@
 package com.algospider.kansolauncher.ui.search
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,7 +51,10 @@ import com.algospider.kansolauncher.ui.components.WindowCloseButton
 import com.algospider.kansolauncher.ui.components.rememberPressScale
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
+import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
+import com.algospider.kansolauncher.ui.theme.formationModeSwap
 import com.algospider.kansolauncher.ui.theme.liquidGlass
 
 @Composable
@@ -60,6 +65,19 @@ internal fun SpotlightWindowHeader(
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
+    val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
+    var hasInitializedMode by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isCommandMode) {
+        if (!hasInitializedMode) {
+            hasInitializedMode = true
+        } else if (isCommandMode) {
+            haptics.morphExpand()
+        } else {
+            haptics.morphCollapse()
+        }
+    }
 
     Row(
         modifier = Modifier
@@ -78,14 +96,20 @@ internal fun SpotlightWindowHeader(
                     .size(17.dp)
             )
 
-            Text(
-                text = if (isCommandMode) "Commands" else "Spotlight",
-                color = if (isCommandMode) GlassTokens.Accent else GlassTokens.TextPrimary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false
-            )
+            AnimatedContent(
+                targetState = isCommandMode,
+                transitionSpec = { formationModeSwap(reducedMotion, animSpeed) },
+                label = "spotlightHeaderMode"
+            ) { cmdMode ->
+                Text(
+                    text = if (cmdMode) "Commands" else "Spotlight",
+                    color = if (cmdMode) GlassTokens.Accent else GlassTokens.TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
 
         Row(
@@ -114,10 +138,7 @@ internal fun SpotlightWindowHeader(
                         interactionSource = settingsInteraction,
                         indication = null,
                         role = Role.Button,
-                        onClick = {
-                            haptics.tap()
-                            onOpenSettings()
-                        }
+                        onClick = onOpenSettings
                     )
                     .semantics { contentDescription = "Kanso Settings" },
                 contentAlignment = Alignment.Center

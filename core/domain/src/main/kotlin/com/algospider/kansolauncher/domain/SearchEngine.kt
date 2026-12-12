@@ -319,6 +319,23 @@ object SearchEngine {
         return tokens
     }
 
+    fun availableAppsForFolderPicker(
+        visibleApps: List<AppEntry>,
+        targetFolder: DockFolder,
+        allFolders: List<DockFolder>
+    ): List<AppEntry> {
+        val targetKeys = targetFolder.appKeys.toSet()
+        val otherFolderKeys = HashSet<String>()
+        for (folder in allFolders) {
+            if (folder.id != targetFolder.id) {
+                otherFolderKeys.addAll(folder.appKeys)
+            }
+        }
+        return visibleApps.filter { app ->
+            app.key in targetKeys || app.key !in otherFolderKeys
+        }
+    }
+
     fun computeSectionLetters(apps: List<AppEntry>): List<Char> =
         apps.map { it.sectionChar }.distinct()
 }

@@ -1,5 +1,7 @@
 package com.algospider.kansolauncher.ui.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollScope
@@ -17,11 +19,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -45,8 +49,11 @@ import com.algospider.kansolauncher.domain.DockItem
 import com.algospider.kansolauncher.domain.LaunchBounds
 import com.algospider.kansolauncher.ui.components.AppIconResolver
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
+import com.algospider.kansolauncher.ui.theme.MotionTokens
+import com.algospider.kansolauncher.ui.theme.formationDockFolderTransform
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
@@ -79,15 +86,13 @@ internal fun MacCurvedDock(
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
     val haptics = LocalKansoHaptics.current
     val latestCurveStrength by rememberUpdatedState(curveStrength)
     val latestOnDockCurveChange by rememberUpdatedState(onDockCurveChange)
     val density = LocalDensity.current
-    val rollerState = rememberLazyListState()
-    val snapBehavior = rememberSnapFlingBehavior(
-        lazyListState = rollerState,
-        snapPosition = SnapPosition.Center
-    )
+    val mainRollerState = rememberLazyListState()
+    var activeRollerState by remember { mutableStateOf(mainRollerState) }
     val targetCenterInViewportState = remember { mutableFloatStateOf(-1f) }
 
     var isAutoResetting by remember { mutableStateOf(false) }
@@ -103,9 +108,9 @@ internal fun MacCurvedDock(
     val latestDisplayedItems by rememberUpdatedState(displayedItems)
     val latestDockUsageWeights by rememberUpdatedState(dockUsageWeights)
     val latestSmartFriction by rememberUpdatedState(dockSmartFriction)
-    val centeredItemState = remember(rollerState) {
+    val centeredItemState = remember(activeRollerState) {
         derivedStateOf {
-            val layoutInfo = rollerState.layoutInfo
+            val layoutInfo = activeRollerState.layoutInfo
             val visible = layoutInfo.visibleItemsInfo
             val currentItems = latestDisplayedItems
             if (visible.isEmpty() || currentItems.isEmpty()) {
@@ -141,20 +146,6 @@ internal fun MacCurvedDock(
     val centeredAppLabel = centeredItemInfo?.second
     val latestCenteredIndex by rememberUpdatedState(centeredAppIndex)
     val latestAutoResetting by rememberUpdatedState(isAutoResetting)
-    val weightedFlingBehavior = remember(snapBehavior, reducedMotion) {
-        object : FlingBehavior {
-            override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
-                if (!latestSmartFriction || reducedMotion || abs(initialVelocity) <= 220f) {
-                    return with(snapBehavior) { performFling(initialVelocity) }
-                }
-                val centeredKey = latestDisplayedItems.getOrNull(latestCenteredIndex)?.key
-                val weight = (latestDockUsageWeights[centeredKey] ?: 0f).coerceIn(0f, 1f)
-                val velocityScale = 1.38f - (0.58f * weight)
-                val adjusted = initialVelocity * velocityScale
-                return with(snapBehavior) { performFling(adjusted) }
-            }
-        }
-    }
 
     val homeDefaultIndex = remember(displayedItems.size) {
         if (displayedItems.size >= 3) 1 else 0
@@ -166,7 +157,7 @@ internal fun MacCurvedDock(
 
     var lastActiveFolderId by remember { mutableStateOf<String?>(null) }
     BindCurvedDockEffects(
-        rollerState = rollerState,
+        rollerState = activeRollerState,
         displayedItems = displayedItems,
         activeFolderId = activeFolderId,
         dockSeedSignature = dockSeedSignature,
@@ -300,69 +291,138 @@ internal fun MacCurvedDock(
                             anchorSizeDp = anchorSizeDp,
                             hairlinePadDp = hairlinePadDp,
                             hairlineLiftPx = hairlineLiftPx,
+                            dimmed = activeFolderId != null,
                             onOpenFinder = onOpenFinder
                         )
                     }
-                    if (displayedItems.isEmpty()) {
-                        DockEmptyFallbackSlot(
-                            endTopOffsetDp = endTopOffsetDp,
-                            ribbonHeightDp = ribbonHeightDp,
-                            archDeltaPx = archDeltaPx,
-                            anchorSizeDp = anchorSizeDp,
-                            palette = palette,
-                            onOpenSearch = onOpenSearch
+                    AnimatedContent(
+                        targetState = activeFolderId,
+                        transitionSpec = {
+                            formationDockFolderTransform(
+                                opening = targetState != null,
+                                reducedMotion = reducedMotion,
+                                speed = animSpeed
+                            )
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(dockVisualHeightDp),
+                        contentAlignment = Alignment.Center,
+                        label = "dockFolderFormation"
+                    ) { slotFolderId ->
+                        val slotItems: List<DockItem> = remember(slotFolderId, dockItems, openDockFolder) {
+                            if (slotFolderId == null) {
+                                dockItems
+                            } else if (openDockFolder?.folder?.id == slotFolderId) {
+                                openDockFolder.apps.map { DockItem.App(it) }
+                            } else {
+                                dockItems.filterIsInstance<DockItem.Folder>()
+                                    .firstOrNull { it.folder.id == slotFolderId }
+                                    ?.apps
+                                    ?.map { DockItem.App(it) }
+                                    ?: emptyList()
+                            }
+                        }
+                        val slotDefaultIndex = if (slotItems.size >= 3) 1 else 0
+                        val slotState = if (slotFolderId == null) {
+                            mainRollerState
+                        } else {
+                            remember(slotFolderId) {
+                                LazyListState(firstVisibleItemIndex = slotDefaultIndex)
+                            }
+                        }
+                        if (slotFolderId == activeFolderId && activeRollerState !== slotState) {
+                            SideEffect { activeRollerState = slotState }
+                        }
+                        val slotSnapBehavior = rememberSnapFlingBehavior(
+                            lazyListState = slotState,
+                            snapPosition = SnapPosition.Center
                         )
-                    } else {
-                        LazyRow(
-                            state = rollerState,
-                            flingBehavior = weightedFlingBehavior,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(dockVisualHeightDp)
-                                .testTag("dock_roller")
-                                .graphicsLayer {
-                                    compositingStrategy = CompositingStrategy.Offscreen
-                                }
-                                .drawWithContent {
-                                    drawContent()
-                                    val edgeWidthPx = with(density) { 14.dp.toPx() }
-                                    if (size.width > edgeWidthPx * 3f) {
-                                        drawRect(
-                                            brush = Brush.horizontalGradient(
-                                                0f to Color.Transparent,
-                                                (edgeWidthPx / size.width) to Color.Black,
-                                                (1f - edgeWidthPx / size.width) to Color.Black,
-                                                1f to Color.Transparent
-                                            ),
-                                            blendMode = BlendMode.DstIn
-                                        )
+                        val slotWeightedFlingBehavior = remember(slotSnapBehavior, reducedMotion) {
+                            object : FlingBehavior {
+                                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                                    if (!latestSmartFriction || reducedMotion || abs(initialVelocity) <= 220f) {
+                                        return with(slotSnapBehavior) { performFling(initialVelocity) }
                                     }
-                                },
-                            contentPadding = PaddingValues(start = rollerStartPadDp, end = rollerEndPadDp),
-                            horizontalArrangement = Arrangement.spacedBy(rollerGapDp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            items(items = displayedItems, key = { it.key }) { item ->
-                                CurvedDockRollerItem(
-                                    item = item,
-                                    rollerState = rollerState,
-                                    archDeltaPx = archDeltaPx,
-                                    centerZoom = safeZoom,
-                                    ribbonHeightDp = ribbonHeightDp,
+                                    val centeredKey = latestDisplayedItems.getOrNull(latestCenteredIndex)?.key
+                                    val weight = (latestDockUsageWeights[centeredKey] ?: 0f).coerceIn(0f, 1f)
+                                    val velocityScale = 1.38f - (0.58f * weight)
+                                    return with(slotSnapBehavior) { performFling(initialVelocity * velocityScale) }
+                                }
+                            }
+                        }
+
+                        if (slotItems.isEmpty()) {
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                DockEmptyFallbackSlot(
                                     endTopOffsetDp = endTopOffsetDp,
-                                    dockVisualHeightDp = dockVisualHeightDp,
-                                    itemWidthDp = rollerItemWidthDp,
-                                    baseIconDp = rollerBaseIconDp,
-                                    lazyRowStartInDockPx = lazyRowStartInDockPx,
-                                    dockMidX = midX,
-                                    dockHalfSpan = halfSpan,
-                                    iconCache = iconCache,
-                                    reducedMotion = reducedMotion,
-                                    onAppClick = onAppClick,
-                                    onAppLongClick = onAppLongClick,
-                                    onFolderClick = onOpenDockFolder,
-                                    onFolderLongClick = onFolderLongClick
+                                    ribbonHeightDp = ribbonHeightDp,
+                                    archDeltaPx = archDeltaPx,
+                                    anchorSizeDp = anchorSizeDp,
+                                    palette = palette,
+                                    onOpenSearch = onOpenSearch
                                 )
+                            }
+                        } else {
+                            LazyRow(
+                                state = slotState,
+                                flingBehavior = slotWeightedFlingBehavior,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag(if (slotFolderId == null) "dock_roller" else "dock_folder_roller")
+                                    .graphicsLayer {
+                                        compositingStrategy = CompositingStrategy.Offscreen
+                                    }
+                                    .drawWithContent {
+                                        drawContent()
+                                        val edgeWidthPx = with(density) { 14.dp.toPx() }
+                                        if (size.width > edgeWidthPx * 3f) {
+                                            drawRect(
+                                                brush = Brush.horizontalGradient(
+                                                    0f to Color.Transparent,
+                                                    (edgeWidthPx / size.width) to Color.Black,
+                                                    (1f - edgeWidthPx / size.width) to Color.Black,
+                                                    1f to Color.Transparent
+                                                ),
+                                                blendMode = BlendMode.DstIn
+                                            )
+                                        }
+                                    },
+                                contentPadding = PaddingValues(start = rollerStartPadDp, end = rollerEndPadDp),
+                                horizontalArrangement = Arrangement.spacedBy(rollerGapDp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                items(items = slotItems, key = { it.key }) { item ->
+                                    CurvedDockRollerItem(
+                                        item = item,
+                                        rollerState = slotState,
+                                        archDeltaPx = archDeltaPx,
+                                        centerZoom = safeZoom,
+                                        ribbonHeightDp = ribbonHeightDp,
+                                        endTopOffsetDp = endTopOffsetDp,
+                                        dockVisualHeightDp = dockVisualHeightDp,
+                                        itemWidthDp = rollerItemWidthDp,
+                                        baseIconDp = rollerBaseIconDp,
+                                        lazyRowStartInDockPx = lazyRowStartInDockPx,
+                                        dockMidX = midX,
+                                        dockHalfSpan = halfSpan,
+                                        iconCache = iconCache,
+                                        reducedMotion = reducedMotion,
+                                        modifier = if (reducedMotion) {
+                                            Modifier
+                                        } else {
+                                            Modifier.animateItem(
+                                                fadeInSpec = tween(MotionTokens.scaledMs(170, animSpeed)),
+                                                placementSpec = MotionTokens.morphIntOffsetSpring(animSpeed),
+                                                fadeOutSpec = tween(MotionTokens.scaledMs(130, animSpeed))
+                                            )
+                                        },
+                                        onAppClick = onAppClick,
+                                        onAppLongClick = onAppLongClick,
+                                        onFolderClick = onOpenDockFolder,
+                                        onFolderLongClick = onFolderLongClick
+                                    )
+                                }
                             }
                         }
                     }
@@ -374,6 +434,7 @@ internal fun MacCurvedDock(
                             anchorSizeDp = anchorSizeDp,
                             hairlinePadDp = hairlinePadDp,
                             hairlineLiftPx = hairlineLiftPx,
+                            dimmed = activeFolderId != null,
                             onOpenSearch = onOpenSearch
                         )
                     }

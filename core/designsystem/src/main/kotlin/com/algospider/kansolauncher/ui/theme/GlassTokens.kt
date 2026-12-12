@@ -9,6 +9,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 
 object GlassTokens {
     val CanvasObsidian = Color(0xFF070B10)
@@ -59,32 +61,66 @@ object MotionTokens {
     const val SPOTLIGHT_EXIT_MS = 120
     const val SCRIM_ENTER_MS = 180
     const val REDUCED_FADE_MS = 110
+    const val MORPH_ENTER_MS = 230
+    const val MORPH_EXIT_MS = 165
     const val PRESS_SCALE = 0.96f
+    const val DEFAULT_ANIMATION_SPEED = 0.65f
+    const val MIN_ANIMATION_SPEED = 0.35f
+    const val MAX_ANIMATION_SPEED = 1.50f
 
-    fun spotlightScaleInSpring(): FiniteAnimationSpec<Float> = spring(
-        dampingRatio = 0.90f,
-        stiffness = Spring.StiffnessMediumLow
+    fun normalizeSpeed(speed: Float): Float =
+        if (speed.isNaN()) DEFAULT_ANIMATION_SPEED else speed.coerceIn(MIN_ANIMATION_SPEED, MAX_ANIMATION_SPEED)
+
+    fun scaledMs(baseMs: Int, speed: Float = DEFAULT_ANIMATION_SPEED): Int =
+        (baseMs / normalizeSpeed(speed)).roundToInt().coerceIn(40, 1400)
+
+    fun scaledStiffness(baseStiffness: Float, speed: Float = DEFAULT_ANIMATION_SPEED): Float {
+        val s = normalizeSpeed(speed)
+        return (baseStiffness * s * s).coerceIn(38f, 1800f)
+    }
+
+    fun spotlightScaleInSpring(speed: Float = DEFAULT_ANIMATION_SPEED): FiniteAnimationSpec<Float> = spring(
+        dampingRatio = 0.88f,
+        stiffness = scaledStiffness(340f, speed)
     )
 
-    fun finderScaleInSpring(): FiniteAnimationSpec<Float> = spring(
+    fun finderScaleInSpring(speed: Float = DEFAULT_ANIMATION_SPEED): FiniteAnimationSpec<Float> = spring(
+        dampingRatio = 0.87f,
+        stiffness = scaledStiffness(340f, speed)
+    )
+
+    fun morphExpandSpring(speed: Float = DEFAULT_ANIMATION_SPEED): FiniteAnimationSpec<Float> = spring(
         dampingRatio = 0.86f,
-        stiffness = Spring.StiffnessMediumLow
+        stiffness = scaledStiffness(350f, speed)
     )
 
-    fun dockLiftSpring(): FiniteAnimationSpec<Float> = spring(
-        dampingRatio = 0.72f,
-        stiffness = Spring.StiffnessMedium
+    fun morphIntOffsetSpring(speed: Float = DEFAULT_ANIMATION_SPEED): FiniteAnimationSpec<IntOffset> = spring(
+        dampingRatio = 0.88f,
+        stiffness = scaledStiffness(360f, speed)
     )
 
-    fun pressSpring(): FiniteAnimationSpec<Float> = spring(
-        dampingRatio = 0.85f,
-        stiffness = Spring.StiffnessHigh
+    fun dockFolderMorphSpring(speed: Float = DEFAULT_ANIMATION_SPEED): FiniteAnimationSpec<Float> = spring(
+        dampingRatio = 0.84f,
+        stiffness = scaledStiffness(320f, speed)
     )
 
-    fun tabTween(): FiniteAnimationSpec<Dp> = tween(durationMillis = 180)
+    fun dockLiftSpring(speed: Float = DEFAULT_ANIMATION_SPEED): FiniteAnimationSpec<Float> = spring(
+        dampingRatio = 0.78f,
+        stiffness = scaledStiffness(380f, speed)
+    )
+
+    fun pressSpring(speed: Float = DEFAULT_ANIMATION_SPEED): FiniteAnimationSpec<Float> = spring(
+        dampingRatio = 0.86f,
+        stiffness = scaledStiffness(900f, speed)
+    )
+
+    fun tabTween(speed: Float = DEFAULT_ANIMATION_SPEED): FiniteAnimationSpec<Dp> =
+        tween(durationMillis = scaledMs(180, speed))
 }
 
 val LocalReducedMotion = staticCompositionLocalOf { false }
+
+val LocalAnimationSpeed = staticCompositionLocalOf { MotionTokens.DEFAULT_ANIMATION_SPEED }
 
 fun isReducedMotionEnabled(context: Context): Boolean {
     return try {

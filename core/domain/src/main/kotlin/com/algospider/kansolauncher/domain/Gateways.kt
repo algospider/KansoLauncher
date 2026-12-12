@@ -15,7 +15,7 @@ interface UpdateGateway {
 
 object NoOpUpdateGateway : UpdateGateway {
     override val updateState: StateFlow<UpdateCheckState> = MutableStateFlow(UpdateCheckState.Idle)
-    override val currentVersionName: String = "2.2.0"
+    override val currentVersionName: String = "2.3.0"
     override fun checkForUpdates() = Unit
     override fun downloadAndInstallUpdate() = Unit
     override fun installReadyUpdate() = Unit

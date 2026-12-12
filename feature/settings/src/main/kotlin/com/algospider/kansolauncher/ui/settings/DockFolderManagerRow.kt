@@ -3,6 +3,12 @@ package com.algospider.kansolauncher.ui.settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +61,10 @@ import com.algospider.kansolauncher.ui.components.GlassHairline
 import com.algospider.kansolauncher.ui.components.formatAppUsageSubtitle
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
+import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
+import com.algospider.kansolauncher.ui.theme.MotionTokens
 import com.algospider.kansolauncher.ui.theme.liquidGlass
 
 @Composable
@@ -128,9 +137,9 @@ internal fun DockSearchBar(
 @Composable
 internal fun DockFolderManagerRow(
     folder: DockFolder,
+    allFolders: List<DockFolder>,
     memberApps: List<AppEntry>,
     visibleApps: List<AppEntry>,
-    folderNameByAppKey: Map<String, String>,
     usage: Map<String, AppUsage>,
     nowMs: Long,
     isExpanded: Boolean,
@@ -144,26 +153,35 @@ internal fun DockFolderManagerRow(
     onMoveDown: () -> Unit,
     onRenameClick: () -> Unit,
     onDeleteClick: () -> Unit,
-    onToggleApp: (String) -> Unit
+    onToggleApp: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val haptics = LocalKansoHaptics.current
+    val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
     val memberKeySet = remember(folder.appKeys) { folder.appKeys.toSet() }
-    val orderedPickerApps = remember(visibleApps, memberKeySet, memberFilter, usage) {
-        val base = if (memberFilter.isBlank()) {
-            visibleApps.sortedWith(
+    val eligibleApps = remember(visibleApps, folder, allFolders) {
+        SearchEngine.availableAppsForFolderPicker(
+            visibleApps = visibleApps,
+            targetFolder = folder,
+            allFolders = allFolders
+        )
+    }
+    val orderedPickerApps = remember(eligibleApps, memberKeySet, memberFilter, usage) {
+        if (memberFilter.isBlank()) {
+            eligibleApps.sortedWith(
                 compareByDescending<AppEntry> { it.key in memberKeySet }
                     .thenBy { it.label.lowercase() }
             )
         } else {
             SearchEngine.searchApps(
-                apps = visibleApps,
+                apps = eligibleApps,
                 rawQuery = memberFilter,
                 sortMode = AppSortMode.ALPHA,
                 usage = usage
             )
         }
-        base
     }
     val memberPreview = if (memberApps.isEmpty()) {
         "Empty folder · Tap Apps to add"
@@ -174,9 +192,20 @@ internal fun DockFolderManagerRow(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(animationSpec = spring(stiffness = 460f, dampingRatio = 0.85f))
+            .then(
+                if (reducedMotion) {
+                    Modifier
+                } else {
+                    Modifier.animateContentSize(
+                        animationSpec = spring(
+                            stiffness = MotionTokens.scaledStiffness(380f, animSpeed),
+                            dampingRatio = 0.86f
+                        )
+                    )
+                }
+            )
             .liquidGlass(
                 cornerRadius = 15.dp,
                 fill = palette.subtlePillFill,
@@ -273,7 +302,22 @@ internal fun DockFolderManagerRow(
             }
         }
 
-        AnimatedVisibility(visible = isExpanded) {
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = if (reducedMotion) {
+                fadeIn(tween(MotionTokens.REDUCED_FADE_MS))
+            } else {
+                expandVertically(spring(dampingRatio = 0.88f, stiffness = MotionTokens.scaledStiffness(360f, animSpeed))) +
+                    scaleIn(initialScale = 0.94f, animationSpec = MotionTokens.morphExpandSpring(animSpeed)) +
+                    fadeIn(tween(MotionTokens.scaledMs(185, animSpeed)))
+            },
+            exit = if (reducedMotion) {
+                fadeOut(tween(MotionTokens.REDUCED_FADE_MS))
+            } else {
+                shrinkVertically(tween(MotionTokens.scaledMs(155, animSpeed))) +
+                    fadeOut(tween(MotionTokens.scaledMs(130, animSpeed)))
+            }
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 GlassHairline()
                 Row(
@@ -344,10 +388,10 @@ internal fun DockFolderManagerRow(
                     }
                 }
 
-                if (visibleApps.size > 6) {
+                if (eligibleApps.size > 6) {
                     DockSearchBar(
                         query = memberFilter,
-                        placeholder = "Find apps for \"${folder.name}\"…",
+                        placeholder = "Find unassigned apps…",
                         testTag = "dock_folder_filter_${folder.id}",
                         onQueryChange = onMemberFilterChange,
                         onClear = {
@@ -360,11 +404,10 @@ internal fun DockFolderManagerRow(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     orderedPickerApps.forEach { app ->
                         val inThisFolder = app.key in memberKeySet
-                        val otherFolderName = if (!inThisFolder) folderNameByAppKey[app.key] else null
-                        val sub = when {
-                            inThisFolder -> "In ${folder.name} · ${formatAppUsageSubtitle(SearchEngine.mergedUsage(app, usage), nowMs)}"
-                            otherFolderName != null -> "In $otherFolderName (moves here)"
-                            else -> formatAppUsageSubtitle(SearchEngine.mergedUsage(app, usage), nowMs)
+                        val sub = if (inThisFolder) {
+                            "In ${folder.name} · ${formatAppUsageSubtitle(SearchEngine.mergedUsage(app, usage), nowMs)}"
+                        } else {
+                            formatAppUsageSubtitle(SearchEngine.mergedUsage(app, usage), nowMs)
                         }
                         DockManagerAppRow(
                             app = app,

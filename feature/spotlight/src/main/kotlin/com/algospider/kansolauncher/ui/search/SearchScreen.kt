@@ -65,8 +65,10 @@ import com.algospider.kansolauncher.ui.components.GlassHairline
 import com.algospider.kansolauncher.ui.state.LauncherUiState
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
+import com.algospider.kansolauncher.ui.theme.MotionTokens
 import com.algospider.kansolauncher.ui.theme.liquidGlass
 import kotlinx.coroutines.launch
 
@@ -93,6 +95,7 @@ fun SearchScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val palette = LocalAdaptiveGlassPalette.current
     val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
     val haptics = LocalKansoHaptics.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -259,7 +262,10 @@ fun SearchScreen(
                             Modifier
                         } else {
                             Modifier.animateContentSize(
-                                spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium)
+                                spring(
+                                    dampingRatio = 0.88f,
+                                    stiffness = MotionTokens.scaledStiffness(340f, animSpeed)
+                                )
                             )
                         }
                     )

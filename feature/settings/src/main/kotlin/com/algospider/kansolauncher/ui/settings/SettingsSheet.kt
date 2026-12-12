@@ -1,8 +1,14 @@
 package com.algospider.kansolauncher.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,10 +52,13 @@ import com.algospider.kansolauncher.domain.SystemSnapshot
 import com.algospider.kansolauncher.domain.UpdateCheckState
 import com.algospider.kansolauncher.ui.components.GlassHairline
 import com.algospider.kansolauncher.ui.components.SheetLiquidDragHandle
+import com.algospider.kansolauncher.ui.theme.BindScrollStateBoundaryHaptics
 import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
+import com.algospider.kansolauncher.ui.theme.MotionTokens
 import com.algospider.kansolauncher.ui.theme.liquidGlass
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
@@ -75,6 +84,7 @@ fun SettingsSheet(
 ) {
     val palette = LocalAdaptiveGlassPalette.current
     val reducedMotion = LocalReducedMotion.current
+    val animSpeed = LocalAnimationSpeed.current
     val haptics = LocalKansoHaptics.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -93,16 +103,23 @@ fun SettingsSheet(
                 .testTag("settings_sheet"),
             contentAlignment = Alignment.TopCenter
         ) {
+            val settingsScroll = rememberScrollState()
+            BindScrollStateBoundaryHaptics(state = settingsScroll)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 560.dp)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(settingsScroll)
                     .then(
                         if (reducedMotion) {
                             Modifier
                         } else {
-                            Modifier.animateContentSize(spring(dampingRatio = 0.9f))
+                            Modifier.animateContentSize(
+                                spring(
+                                    dampingRatio = 0.88f,
+                                    stiffness = MotionTokens.scaledStiffness(340f, animSpeed)
+                                )
+                            )
                         }
                     )
                     .padding(horizontal = 22.dp)
@@ -124,10 +141,7 @@ fun SettingsSheet(
                         modifier = Modifier
                             .clip(RoundedCornerShape(99.dp))
                             .background(GlassTokens.AccentSubtle)
-                            .clickable(role = Role.Button) {
-                                haptics.tap()
-                                onDismiss()
-                            }
+                            .clickable(role = Role.Button, onClick = onDismiss)
                             .testTag("settings_done_button")
                             .padding(horizontal = 14.dp, vertical = 6.dp)
                     ) {
@@ -187,43 +201,50 @@ fun SettingsSheet(
                     onDismissUpdateState = onDismissUpdateState
                 )
 
-                if (hiddenApps.isNotEmpty()) {
-                    GlassHairline()
-                    Text(
-                        text = "Hidden apps (${hiddenApps.size} — tap to restore)",
-                        color = GlassTokens.TextSecondary,
-                        fontSize = 12.sp,
-                        style = TextStyle(fontFeatureSettings = "tnum")
-                    )
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        hiddenApps.forEach { ha ->
-                            Box(
-                                modifier = Modifier
-                                    .liquidGlass(
-                                        cornerRadius = 99.dp,
-                                        fill = GlassTokens.AccentSubtle,
-                                        rimGlow = palette.rimGlow,
-                                        borderWidth = 0.75.dp,
-                                        highlightStrength = 0.8f,
-                                        innerHighlightAlpha = 0.1f
+                AnimatedVisibility(
+                    visible = hiddenApps.isNotEmpty(),
+                    enter = expandVertically() + fadeIn(tween(MotionTokens.scaledMs(180, animSpeed))),
+                    exit = shrinkVertically() + fadeOut(tween(MotionTokens.scaledMs(140, animSpeed)))
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlassHairline()
+                        Text(
+                            text = "Hidden apps (${hiddenApps.size} — tap to restore)",
+                            color = GlassTokens.TextSecondary,
+                            fontSize = 12.sp,
+                            style = TextStyle(fontFeatureSettings = "tnum")
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            hiddenApps.forEach { ha ->
+                                Box(
+                                    modifier = Modifier
+                                        .liquidGlass(
+                                            cornerRadius = 99.dp,
+                                            fill = GlassTokens.AccentSubtle,
+                                            rimGlow = palette.rimGlow,
+                                            borderWidth = 0.75.dp,
+                                            highlightStrength = 0.8f,
+                                            innerHighlightAlpha = 0.1f
+                                        )
+                                        .clickable(role = Role.Button) {
+                                            haptics.morphExpand()
+                                            onRestoreHiddenApp(ha.key)
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                                ) {
+                                    Text(
+                                        text = ha.label,
+                                        color = GlassTokens.Accent,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    .clickable(role = Role.Button) {
-                                        onRestoreHiddenApp(ha.key)
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 7.dp)
-                            ) {
-                                Text(
-                                    text = ha.label,
-                                    color = GlassTokens.Accent,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                }
                             }
                         }
                     }

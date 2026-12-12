@@ -26,6 +26,7 @@ import com.algospider.kansolauncher.ui.theme.GlassTokens
 import com.algospider.kansolauncher.ui.theme.LocalKansoHaptics
 import com.algospider.kansolauncher.ui.theme.rememberKansoHaptics
 import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
+import com.algospider.kansolauncher.ui.theme.LocalAnimationSpeed
 import com.algospider.kansolauncher.ui.theme.LocalReducedMotion
 import com.algospider.kansolauncher.ui.theme.isReducedMotionEnabled
 import com.algospider.kansolauncher.ui.theme.rememberAdaptiveGlassPalette
@@ -111,6 +112,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 CompositionLocalProvider(
                     LocalReducedMotion provides reducedMotion,
+                    LocalAnimationSpeed provides uiState.prefs.animationSpeed,
                     LocalAdaptiveGlassPalette provides palette,
                     LocalKansoHaptics provides haptics,
                     LocalAppIconResolver provides kansoApp.iconResolver

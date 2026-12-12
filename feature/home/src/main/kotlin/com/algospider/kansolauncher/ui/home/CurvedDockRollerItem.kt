@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
@@ -40,8 +41,13 @@ import com.algospider.kansolauncher.ui.components.AppIconBadge
 import com.algospider.kansolauncher.ui.components.AppIconResolver
 import com.algospider.kansolauncher.ui.components.DockFolderMosaicIcon
 import com.algospider.kansolauncher.ui.components.rememberPressScale
-import com.algospider.kansolauncher.ui.theme.LocalAdaptiveGlassPalette
 import kotlin.math.roundToInt
+
+private data class DockArcMetrics(val progress: Float, val signedU: Float) {
+    companion object {
+        val Hidden = DockArcMetrics(progress = 0f, signedU = 0f)
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -60,6 +66,7 @@ internal fun CurvedDockRollerItem(
     dockHalfSpan: Float,
     iconCache: AppIconResolver,
     reducedMotion: Boolean,
+    modifier: Modifier = Modifier,
     onAppClick: (AppEntry, LaunchBounds?) -> Unit,
     onAppLongClick: (AppEntry) -> Unit,
     onFolderClick: (String) -> Unit,
@@ -71,20 +78,21 @@ internal fun CurvedDockRollerItem(
     val pressScale = rememberPressScale(interactionSource)
     var bounds by remember { mutableStateOf<LaunchBounds?>(null) }
 
-    val curveProgress by remember(item.key, rollerState, dockMidX, dockHalfSpan, lazyRowStartInDockPx) {
+    val arcMetrics by remember(item.key, rollerState, dockMidX, dockHalfSpan, lazyRowStartInDockPx) {
         derivedStateOf {
             val layoutInfo = rollerState.layoutInfo
             val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == item.key }
             if (itemInfo == null) {
-                0f
+                DockArcMetrics.Hidden
             } else {
                 val visualXInLazyRow = itemInfo.offset - layoutInfo.viewportStartOffset
                 val itemCenterInDock = lazyRowStartInDockPx + visualXInLazyRow + (itemInfo.size / 2f)
                 val u = ((itemCenterInDock - dockMidX) / dockHalfSpan).coerceIn(-1f, 1f)
-                (1f - u * u).coerceIn(0f, 1f)
+                DockArcMetrics(progress = (1f - u * u).coerceIn(0f, 1f), signedU = u)
             }
         }
     }
+    val curveProgress = arcMetrics.progress
 
     val itemTestTag = when (item) {
         is DockItem.App -> "dock_app_${item.app.packageName}"
@@ -96,7 +104,7 @@ internal fun CurvedDockRollerItem(
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .width(itemWidthDp)
             .height(dockVisualHeightDp)
             .zIndex(curveProgress),
@@ -122,6 +130,11 @@ internal fun CurvedDockRollerItem(
                         0f
                     } else {
                         -(archDeltaPx * curveProgress) - (if (pressed) 4f else 0f)
+                    }
+                    if (!reducedMotion) {
+                        rotationY = -arcMetrics.signedU * 14f
+                        alpha = 0.72f + (0.28f * curveProgress)
+                        cameraDistance = 16f
                     }
                     transformOrigin = TransformOrigin.Center
                 }
