@@ -5,7 +5,7 @@
 **A calm, Liquid Glass curved-dock launcher for Android — fast Spotlight search, real Finder browsing, and zero clutter.**
 
 [![Release](https://img.shields.io/github/v/release/algospider/KansoLauncher?label=Release&style=flat-square)](https://github.com/algospider/KansoLauncher/releases/latest)
-[![Android](https://img.shields.io/badge/Android-9%2B%20(API%2028)-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/algospider/KansoLauncher)
+[![Android](https://img.shields.io/badge/Android-10%2B%20(API%2029)-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/algospider/KansoLauncher)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Compose%20Material%203-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](docs/ARCHITECTURE.md)
 
 [Download APK](https://github.com/algospider/KansoLauncher/releases/latest) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
@@ -34,7 +34,7 @@
 - **Finder + Quick Look** — Browse internal storage roots (`Storage`, `Downloads`, `Documents`, `Pictures`, `Recent`) and preview APKs, images, JSON, and source files right inside the sheet.
 - **Live Notification Badges & Now Playing** — Optional unread dots/counts, long-press notification peeks, and a Home media controller pill.
 - **Categorized Settings & Kanso Guide** — Clean Settings Hub with dedicated sub-pages plus a searchable **Kanso Guide & Help** page (`>guide`) with one-tap permission diagnostics so you never get stuck.
-- **In-App Updates** — Check and install signed GitHub releases directly from **Settings → Updates & About**.
+- **In-App Updates** — Check GitHub Releases and launch APK downloads directly from **Settings → Updates & About**.
 
 ---
 
@@ -68,8 +68,8 @@
 
 ### Install APK
 1. Download the latest signed APK from [**GitHub Releases**](https://github.com/algospider/KansoLauncher/releases/latest).
-2. Open the APK on your Android device (Android 9+) and allow installation.
-3. Future releases can be checked and installed from **Settings → Updates & About**.
+2. Open the APK on your Android device (Android 10+) and allow installation.
+3. Check new versions and release notes anytime from **Settings → Updates & About**.
 
 ### Build from Source
 

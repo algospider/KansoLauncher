@@ -2,6 +2,22 @@
 
 All notable changes to **Kanso Launcher** follow [Semantic Versioning](https://semver.org/).
 
+## [2.4.0] - 2026-12-12
+
+### Categorized Settings Hub & Interactive In-App Kanso Guide
+- **Navigable Settings Hub (`SettingsSheet`, `SettingsHubCards`):** Reorganized Settings from one long scroll into a macOS-style overview hub with `formationDirectionalMorph` sub-pages (**Kanso Guide & Help**, **Glass & Icons**, **Curved Dock & Folders**, **Spotlight & Finder**, **Gestures & Motion**, **Permissions & Hidden Apps**, **Updates & About**), sticky navigation header, and two-stage Back handling (`sub-page -> Hub -> close`).
+- **Full In-App Kanso Guide (`KansoGuidePage`, `>guide`):** Added a filterable onboarding & reference guide (`All`, `Fixes`, `Dock`, `Gestures`, `Spotlight`, `Finder`, `Glass`), live 4-permission diagnostics (`Default Home`, `All Files`, `Usage Access`, `Notifications`) with one-tap fix actions, troubleshooting tips, and `Replay 3-Step Welcome Setup`.
+
+### Unified Liquid Glass Design System, Clear/Tinted Icons & Notifications
+- **Unified Glass Tokens (`GlassTokens`, `AdaptiveGlassBuilders`, `KansoShapes`, `KansoTheme`):** Consolidated all frosted surface fills, specular borders, corner radii, and wallpaper-adaptive tint tokens into one palette hierarchy across Home, Curved Dock, Spotlight, Finder, Settings, and Setup.
+- **Icon Finishes & Third-Party Icon Packs (`MonochromeIconExtractor`, `IconPackLoader`):** Added `Original`, `Clear`, `Mono`, and `Tinted` Liquid Glass icon styling alongside Android icon pack support.
+- **Live Notification Badges & Now Playing (`KansoNotificationService`, `MediaSessionBridge`):** Added optional unread icon dots/counts, long-press notification peek cards (`AppNotificationPeekCard`), Home playback controls, and `>play`/`>next` Spotlight actions.
+
+### Finder Quick Look, Spotlight Evaluators & Platform Polish
+- **Finder Quick Look (`FinderQuickLookSheet`, `FinderPreviewLoader`):** Built inline previews for APKs, images, JSON, logs, and source files inside Finder.
+- **Spotlight Power Additions (`SpotlightExtras`):** Added `#hex`/`rgb(...)` live color swatches, `epoch`/date conversions (`now + 5d`), Private Space controls (`PrivateProfileHelper`), and pinned app shortcuts (`PinShortcutConfirmActivity`).
+- **Gestures, Performance & Readable README:** Added configurable double-tap, swipe-down, and pinch-in actions, shipped ART `baseline-prof.txt`, and simplified `README.md` with refreshed screenshots.
+
 ## [2.3.0] - 2026-12-12
 
 ### Formation Motion, Speed Control & Calibrated Mechanical LRA Haptics
