@@ -19,8 +19,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Run unit tests & build release APK
-        run: ./gradlew test assembleRelease --no-daemon
+      - name: Run unit tests, lint, & build release APK
+        run: ./gradlew test lintDebug assembleRelease --no-daemon
 
       - name: Upload test report & release APK
         if: always()
@@ -29,4 +29,4 @@ jobs:
           name: kanso-launcher-ci
           path: |
             app/build/outputs/apk/release/*.apk
-            app/build/reports/tests/
+            **/build/reports/tests/

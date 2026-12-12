@@ -1,11 +1,15 @@
 package com.algospider.kansolauncher
 
 import android.app.Application
+import androidx.compose.ui.graphics.ImageBitmap
 import com.algospider.kansolauncher.data.AppIconCache
 import com.algospider.kansolauncher.data.FileRepository
+import com.algospider.kansolauncher.data.GitHubUpdateRepository
 import com.algospider.kansolauncher.data.LauncherCatalogRepository
 import com.algospider.kansolauncher.data.PrefsRepository
+import com.algospider.kansolauncher.domain.AppEntry
 import com.algospider.kansolauncher.system.SystemBridge
+import com.algospider.kansolauncher.ui.components.AppIconResolver
 
 class KansoApp : Application() {
 
@@ -14,6 +18,16 @@ class KansoApp : Application() {
 
     lateinit var iconCache: AppIconCache
         private set
+
+    val iconResolver: AppIconResolver by lazy {
+        object : AppIconResolver {
+            override fun getCached(app: AppEntry, targetSizePx: Int): ImageBitmap? =
+                iconCache.getCached(app, targetSizePx)
+
+            override suspend fun getOrLoadIcon(app: AppEntry, targetSizePx: Int): ImageBitmap? =
+                iconCache.getOrLoadIcon(app, targetSizePx)
+        }
+    }
 
     lateinit var catalogRepository: LauncherCatalogRepository
         private set
@@ -24,16 +38,23 @@ class KansoApp : Application() {
     lateinit var systemBridge: SystemBridge
         private set
 
+    lateinit var updateRepository: GitHubUpdateRepository
+        private set
+
     override fun onCreate() {
         super.onCreate()
-        prefsRepository = PrefsRepository(this)
+        systemBridge = SystemBridge(this)
+        prefsRepository = PrefsRepository(
+            context = this,
+            usageStatsGateway = systemBridge
+        )
         iconCache = AppIconCache(
             context = this,
             pinnedKeysProvider = { prefsRepository.prefs.value.pinnedKeys.toSet() }
         )
         catalogRepository = LauncherCatalogRepository(this)
         fileRepository = FileRepository(this)
-        systemBridge = SystemBridge(this)
+        updateRepository = GitHubUpdateRepository(this)
         catalogRepository.startObserving()
     }
 

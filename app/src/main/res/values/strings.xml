@@ -1,4 +1,3 @@
 <resources>
     <string name="app_name">Kanso</string>
-    <string name="accessibility_shade_description">Allows Kanso Launcher to expand the notification shade on swipe-down without reading screen content.</string>
 </resources>

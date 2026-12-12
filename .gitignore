@@ -3,10 +3,13 @@
 build/
 **/build/
 local.properties
+keystore.properties
 *.apk
 *.aab
 *.ap_
 *.dex
+*.jks
+*.keystore
 .cxx/
 captures/
 

@@ -2,6 +2,23 @@
 
 All notable changes to **Kanso Launcher** follow [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2026-12-12
+
+### Play Protect Security Hardening & Sideload Fix
+- **Root-caused & fixed Android Play Protect `"App blocked"` warning:**
+  - Replaced ephemeral debug certificate signing in CI with persistent `CN=AlgoSpider` RSA 4096-bit APK Signature Scheme v3 signing (`keystore.properties` / CI secrets).
+  - Removed `REQUEST_INSTALL_PACKAGES` and in-app self-installer APK drops; update checks (`>update`) now open verified HTTPS GitHub Releases directly.
+  - Removed `BIND_ACCESSIBILITY_SERVICE` (`KansoAccessibilityService`) and `EXPAND_STATUS_BAR`, which triggered Google Play Protect's Enhanced Fraud Protection sideload block (`enable_ecm=true`) on Android 14–17. Verified on Galaxy S25 (`Android 17`) that GitHub/Files sideloading now clears Google Play Protect cloud verification cleanly (`"This app looks safe"`).
+  - Reassigned Home swipe-down gesture to keyboard-focused Spotlight search (matching iOS/macOS pull-down ergonomics alongside browse-first swipe-up).
+
+### Dock Folders, Usage-Weighted Rolling & GitHub In-App Update Checks
+- Added **Dock Folders** (`DockFolder`, `DockItem`, `DockFolderCoordinator`, `FolderActionsSheet`) with full CRUD (create, rename, reorder, toggle membership, delete): grouped apps collapse into a 2×2 Liquid Glass mosaic tile and expand directly **inside the same Curved Dock wheel** with interactive back pill exit.
+- Added **Android 14-day Usage Ranking (`UsageStatsBridge`)** and **usage-weighted Dock rolling**, subtly cushioning pinned/most-used favorites while skimming faster past rarely used apps, plus updated adaptive monochrome/Liquid Glass launcher icon.
+- Added **GitHub Release Update Checker** (`GitHubUpdateRepository`, `UpdatesGroupCard`, `>update` command) with Semantic Versioning comparison (`UpdateChecker`) and HTTPS-only enforcement.
+
+### Clean Multi-Module Architecture (11 Modules)
+- Refactored the monolithic `:app` package into a compile-time Clean Architecture + UDF DAG across `:core:domain`, `:core:system`, `:core:data`, `:core:designsystem`, `:core:state`, `:feature:home`, `:feature:spotlight`, `:feature:finder`, `:feature:settings`, `:feature:setup`, and `:app`, keeping every source and test file compact under ~480 lines.
+
 ## [2.1.0] - 2026-12-12
 
 ### Architecture & System Design

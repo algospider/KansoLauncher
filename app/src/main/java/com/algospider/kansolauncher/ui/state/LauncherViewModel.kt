@@ -25,7 +25,8 @@ class LauncherViewModel(app: KansoApp) : ViewModel() {
         systemGateway = app.systemBridge,
         scope = viewModelScope,
         ioDispatcher = Dispatchers.IO,
-        fileGateway = app.fileRepository
+        fileGateway = app.fileRepository,
+        updateGateway = app.updateRepository
     )
 
     val uiState: StateFlow<LauncherUiState> = store.uiState
@@ -62,6 +63,24 @@ class LauncherViewModel(app: KansoApp) : ViewModel() {
     fun onAppLongClick(app: AppEntry) = store.onAppLongClick(app)
     fun onDismissOverlay() = store.onDismissOverlay()
     fun onOpenSettings() = store.onOpenSettings()
+    fun onOpenDockManager(fromSettings: Boolean = false, initialTab: Int = 0) =
+        store.onOpenDockManager(fromSettings, initialTab)
+    fun onOpenDockFolder(folderId: String) = store.onOpenDockFolder(folderId)
+    fun onCloseDockFolder() = store.onCloseDockFolder()
+    fun onOpenFolderActions(folderId: String) = store.onOpenFolderActions(folderId)
+    fun onCreateDockFolder(name: String, initialAppKeys: List<String> = emptyList()) =
+        store.onCreateDockFolder(name, initialAppKeys)
+    fun onRenameDockFolder(folderId: String, newName: String) = store.onRenameDockFolder(folderId, newName)
+    fun onDeleteDockFolder(folderId: String) = store.onDeleteDockFolder(folderId)
+    fun onMoveDockFolder(folderId: String, delta: Int) = store.onMoveDockFolder(folderId, delta)
+    fun onToggleAppInFolder(folderId: String, appKey: String) = store.onToggleAppInFolder(folderId, appKey)
+    fun refreshSystemUsage() = store.refreshSystemUsage()
+    fun onRequestUsageAccess() = store.onRequestUsageAccess()
+    fun onCheckForUpdates() = store.onCheckForUpdates()
+    fun onDownloadAndInstallUpdate() = store.onDownloadAndInstallUpdate()
+    fun onInstallReadyUpdate() = store.onInstallReadyUpdate()
+    fun onOpenLatestReleasePage() = store.onOpenLatestReleasePage()
+    fun onDismissUpdateState() = store.onDismissUpdateState()
     fun onOpenSetup() = store.onOpenSetup()
     fun onCompleteSetup() = store.onCompleteSetup()
     fun onUpdatePrefs(transform: (LauncherPrefs) -> LauncherPrefs) = store.onUpdatePrefs(transform)
@@ -77,7 +96,6 @@ class LauncherViewModel(app: KansoApp) : ViewModel() {
     fun onSubmitSearch() = store.onSubmitSearch()
     fun onWebSearchClick() = store.onWebSearchClick()
     fun onCopyEvalResult() = store.onCopyEvalResult()
-    fun onSwipeDownShade() = store.onSwipeDownShade()
     fun onAirBridgeClick() = store.onAirBridgeClick()
     fun onClockClick() = store.onClockClick()
     fun onDateClick() = store.onDateClick()

@@ -64,7 +64,8 @@ Real on-device captures running Kanso Launcher on Samsung Galaxy S25 (`120 Hz` A
 - **Customizable Glass & Transparency Engine (`GlassTheme`)**:
   - Switch live between **`Liquid`**, **`Obsidian`**, and **`AMOLED`**, dial **Glass Transparency (`0%–100%`)**, toggle hardware `Window.setBackgroundBlurRadius` (`64 px` cap), and tune **Wallpaper Scrim (`0%–95%`)** with `WallpaperColors` chromatic rim highlights.
 - **Guided First-Run Setup (`SetupScreen`)**:
-  - Zero-flash 3-step Liquid Glass onboarding gated on async preferences load (`isPrefsLoaded`), letting new users choose glass style & curve live, grant `ROLE_HOME` / `All Files` / Accessibility Shade bridges, and learn core navigation (`Replayable` anytime from Settings).
+  - Zero-flash 3-step Liquid Glass onboarding gated on async preferences load (`isPrefsLoaded`), letting new users choose glass style & curve live, grant `ROLE_HOME` / `All Files` / `Usage Access` bridges, and learn core navigation (`Replayable` anytime from Settings).
+  - Create **Dock Folders** (e.g., *Work*, *Media*, *Finance*) in `>dock`, collapsing foldered apps into crisp 2×2 glass mosaic tiles that **open right inside the Curved Dock wheel**.
 - **Distraction-Free Open Home Canvas**:
   - Zero redundant clock, battery, or signal widgets; zero corner settings icon on Home (optional top-left **Date** chip -> Calendar, conditional **AirBridge** pill only if installed, and conditional **Flashlight · On** / **Set Default Home** chips).
 - **Floating File System Finder (`FinderScreen` + `FileRepository`)**:
@@ -83,7 +84,7 @@ Double-tap open Home wallpaper or type **`>kanso`** in Spotlight to access 4 str
 | **Glass & Transparency** | `Liquid` / `Obsidian` / `AMOLED` theme, **Glass Transparency (`0%–100%`)**, **Wallpaper blur**, **Wallpaper Scrim (`0%–95%`)** |
 | **Curved Dock** | **Dock Curve (`-100%..+100%`)**, **Dock Height (`Bottom..Top`)**, **Dock Center Zoom (`100%–165%`)**, **Dock Icon Size (`85%–115%`)**, centered label toggle, **Finder** & **Spotlight** Dock button toggles |
 | **Spotlight & Finder** | **Spotlight App Sort (`Smart` / `A-Z` / `Recent`)**, auto-launch single match, auto-open keyboard, **Finder Layout (`List` / `Grid`)**, show hidden dotfiles (`.*`) |
-| **Gestures & System** | Top-left **Date pill** toggle, mechanical **Haptics** toggle, AirBridge pill toggle *(when installed)*, **Default Home (`ROLE_HOME`)**, **Notification Shade Helper**, **Welcome & Setup Guide**, Hidden apps restore |
+| **Gestures & System** | Top-left **Date pill** toggle, mechanical **Haptics** toggle, AirBridge pill toggle *(when installed)*, **Default Home (`ROLE_HOME`)**, **App Usage Ranking Access**, **Welcome & Setup Guide**, **Updates & About** *(GitHub check)*, Hidden apps restore |
 
 ---
 
@@ -94,15 +95,15 @@ Double-tap open Home wallpaper or type **`>kanso`** in Spotlight to access 4 str
 | **Roll Dock horizontally** | Browse installed apps along the curved glass wheel with center magnification and detent haptics; returning Home auto-rolls back to default apps |
 | **Drag tiny glass handle under Dock** | Directly reshape Dock curve from **`-100%` (bowl)** through **`0%` (flat)** to **`+100%` (arch)** |
 | **Tap any visible Dock app** | Launch in **1 tap** |
-| **Swipe up anywhere on Home** / **Tap Dock Spotlight** | Open floating **Spotlight** (swipe-up works even if Dock Spotlight button is disabled) |
+| **Swipe up / down on Home** | Open floating **Spotlight** (`Swipe Up` browse-first, `Swipe Down` keyboard-ready; always works even if Dock Spotlight button is disabled) |
+| **Tap a Dock Folder** | Expand foldered apps **inside the same Curved Dock wheel** *(tap back pill, wallpaper, or Back to close)* |
 | **Tap Dock Finder** / **`>finder`** | Open floating **Finder** file system browser |
-| **Swipe down on Home** | Expand Android notification shade |
 | **Double-tap Home background** / **`>kanso`** | Open **Kanso Settings** |
 | **Long-press app** *(Dock or Spotlight)* | App Shortcuts *(when `ROLE_HOME`)*, Move Left/Right in Dock, Pin/Unpin (up to 8), App Info, Hide, Uninstall |
 | **Long-press file/folder** *(Finder)* | Open, Open With…, Share, Rename, Copy Path, Delete |
 | **`Esc` / `↑` / `↓` / `Enter`** *(hardware keyboard)* | Dismiss overlay, move Spotlight focus, or activate item |
 | **`24 * 15% + 12`**, **`100 km to mi`**, **`68 F to C`** | Inline math, percentages & unit conversion with copy result |
-| **`>finder`**, **`>torch`**, **`>lock`**, **`>timer`**, **`>volume`** | Open Finder, toggle flashlight, lock screen, start timer, or Volume panel |
+| **`>finder`**, **`>dock`**, **`>update`**, **`>torch`**, **`>timer`**, **`>volume`** | Open Finder, Dock Folders/Manager, GitHub updater, toggle flashlight, start timer, or Volume panel |
 | **`>wifi`**, **`>bt`**, **`>display`**, **`>wallpaper`**, **`>battery`**, **`>storage`**, **`>alarms`**, **`>settings`** | Direct jump to Android system panels, storage (`StatFs`), battery telemetry & settings |
 | **`>sync`** / **`>files`** *(AirBridge installed)* | Open AirBridge wireless sync or browse Mac storage in Android Files |
 
@@ -113,9 +114,9 @@ Double-tap open Home wallpaper or type **`>kanso`** in Spotlight to access 4 str
 - **Multi-Profile Catalog & App Shortcuts (`LauncherApps`)**: Discovers apps across Personal, Work, and Android 15+ Private Space profiles (`ACCESS_HIDDEN_PROFILES` + `LauncherApps.getLauncherUserInfo`), reacts to `LauncherApps.Callback` updates, launches with `startMainActivity` bounds, and queries `ShortcutInfo` shortcuts when holding `ROLE_HOME`.
 - **Default Home Role (`RoleManager.ROLE_HOME`)**: In-app role check and direct system chooser integration.
 - **Hardware Flashlight (`CameraManager`)**: Tracks torch availability and state via `TorchCallback` with zero runtime camera permission required.
+- **Usage-Weighted Dock & Adaptive Wheel Rolling (`UsageStatsBridge`)**: Ranks Dock apps and folders with 14-day Android `UsageStatsManager` screen-time telemetry combined with in-launcher recency, gently cushioning top favorites while accelerating smoothly past rarely used apps.
 - **Session-Scoped System Telemetry**: `ConnectivityManager.NetworkCallback`, `BatteryManager`, and `StatFs` lifecycle-scoped strictly to `onStart()`..`onStop()`.
-- **Optional Notification Shade Helper (`KansoAccessibilityService`)**: Zero-content-reading service (`canRetrieveWindowContent="false"`) calling `GLOBAL_ACTION_NOTIFICATIONS` when `StatusBarManager` reflection is blocked by non-SDK restrictions.
-  > **Android 13–17 Restricted Settings:** For APK/ADB installs, open **App Info → ⋮ (top-right) → Allow restricted settings** before enabling **Kanso** in Accessibility Settings.
+- **Play-Protect-Clean Security Posture**: Signed with persistent `CN=AlgoSpider` RSA 4096-bit release certificates (v3 scheme), HTTPS-only `network_security_config`, and zero `BIND_ACCESSIBILITY_SERVICE` or `REQUEST_INSTALL_PACKAGES` triggers.
 - **AirBridge Local Network Awareness (Android 17 / SDK 37)**: Checks `com.algospider.airbridge`, probes `127.0.0.1:8787` on `Dispatchers.IO`, and guards `ACCESS_LOCAL_NETWORK` cleanly.
 
 ---
@@ -128,7 +129,7 @@ Double-tap open Home wallpaper or type **`>kanso`** in Spotlight to access 4 str
 4. **Predictive Back (`OnBackInvokedCallback`) & Modal Dialog Back Handling:** Uses root no-op `BackHandler`, live `PredictiveBackHandler` scale/alpha transitions on Search & Finder, and `Dialog`-scoped `BackHandler` inside `ModalBottomSheet` (`skipPartiallyExpanded = true`).
 5. **`LauncherApps` Multi-Profile & Android 15 Private Space:** Queries `getProfiles()`, `getActivityList()`, and `ShortcutInfo` with `ACCESS_HIDDEN_PROFILES` and `RoleManager.ROLE_HOME`.
 6. **Live Blur & Contrast Fallbacks:** Subscribes to `addCrossWindowBlurEnabledListener` (API 31+) and `WallpaperColors`, capping hardware blur at `64 px` with safe contrast fallbacks.
-7. **Restricted Settings & Hidden-API Notification Shade:** Pairs `KansoAccessibilityService` with guarded `StatusBarManager` reflection fallback and concise Restricted Settings guidance.
+7. **Zero Sideload Fraud Triggers:** Removed `REQUEST_INSTALL_PACKAGES` and `BIND_ACCESSIBILITY_SERVICE` so sideloaded GitHub Releases clear Google Play Protect cloud scan (`This app looks safe`) without Enhanced Confirmation blocks, using clean HTTPS browser update flows instead.
 8. **Android 17 (SDK 37) Local Network & Large-Screen Adaptive UI:** Guards `ACCESS_LOCAL_NETWORK` on `SDK_INT >= 37`, uses `BoxWithConstraints` + `widthIn`, and avoids `MessageQueue` reflection.
 9. **Icon Caching, Smooth Scrubbing & Gesture Isolation:** Bounded IO-decoded `AppIconCache` (`onTrimMemory`), density-independent `48.dp` Home swipe threshold, non-conflicting curve drag handle clearance, and asymmetric `LazyRow` padding keeping the centered icon under the arch apex regardless of enabled end buttons.
 

@@ -15,4 +15,16 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "KansoLauncher"
-include(":app")
+include(
+    ":core:domain",
+    ":core:system",
+    ":core:data",
+    ":core:designsystem",
+    ":core:state",
+    ":feature:home",
+    ":feature:spotlight",
+    ":feature:finder",
+    ":feature:settings",
+    ":feature:setup",
+    ":app"
+)
