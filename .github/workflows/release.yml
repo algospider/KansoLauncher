@@ -29,12 +29,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Decode release keystore if configured
-        if: ${{ secrets.KANSO_KEYSTORE_BASE64 != '' }}
         env:
           KANSO_KEYSTORE_BASE64: ${{ secrets.KANSO_KEYSTORE_BASE64 }}
         run: |
-          echo "$KANSO_KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/kanso-release.jks"
-          echo "KANSO_KEYSTORE_PATH=${{ runner.temp }}/kanso-release.jks" >> "$GITHUB_ENV"
+          if [ -n "$KANSO_KEYSTORE_BASE64" ]; then
+            echo "$KANSO_KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/kanso-release.jks"
+            echo "KANSO_KEYSTORE_PATH=${{ runner.temp }}/kanso-release.jks" >> "$GITHUB_ENV"
+          fi
 
       - name: Run tests and build APK
         env:
